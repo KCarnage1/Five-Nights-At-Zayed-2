@@ -1,0 +1,78 @@
+/* The case file. Documents are found by looking at the cameras and the office walls (click a paper to pick it up), by surviving nights
+ * (the phone call is filed as a transcript), and by solving the order puzzle. Nothing here is explained outright: put the pieces together.
+ * Canon rules: the guard is Rashid; Abdulla's Cafeteria's one phone line went to Salem's Candy; Qerh Cooperations owns the building;
+ * one soul was split into four bodies (Camel patience, Cat nerve, Goat memory, Falcon hunger); the police come at six. */
+import { stats, saveStats } from './settings.js';
+import { CALLS } from './calls.js';
+
+export const CODE = '4712'; // the four order slips, in the order the bodies were made: Camel 4, Cat 7, Goat 1, Falcon 2
+export const FINAL_ID = 'order0';
+
+/* kind: 'paper' (found in the world: where/at tells which camera shows it), 'call' (a transcript), 'final' (the puzzle's answer) */
+export const DOCS = [
+  { id: 'menu', kind: 'paper', night: 1, title: "Abdulla's Cafeteria: menu board", where: 'Main Hall', cam: 'main', at: { x: 8.88, y: 1.9, z: -16.5, ry: -Math.PI / 2, w: 1.5, h: 1.0 }, art: 'menu',
+    text: "ABDULLA'S CAFETERIA\nOrders by phone only. One line, never busy.\n\nShawarma plate .......... 12\nSalem's Cupcakes (dozen) .. 30\nParties of four or more: ask for the table by the window.\nSPECIAL DELIVERY: ask for the Falcon. He is fast. He is always on his way.\n\nCall and Abdulla picks up. Always." },
+  { id: 'clipping', kind: 'paper', night: 1, title: 'Newspaper clipping: "Cafeteria Closes"', where: 'Your office', cam: null, at: { x: -2.88, y: 1.35, z: -0.35, ry: Math.PI / 2, w: .5, h: .65 }, art: 'paper',
+    text: "LOCAL CAFETERIA CLOSES AFTER 'ORDER NIGHT'\n\nAbdulla's Cafeteria shut its doors this week. Police found the building empty on the morning after a late catering order. The kitchen was warm. The phone was off the hook. Nothing was missing, and nothing was delivered.\n\nThe cafeteria's number now rings at the counter of Salem's Candy next door. A clerk there said only that the phone \"would not stop ringing.\"" },
+  { id: 'slip_camel', kind: 'paper', night: 2, title: 'Order slip #4', where: 'Party Room 1', cam: 'partyL', at: { x: -11.7, y: 0.845, z: -7.1, ry: 0, rx: -Math.PI / 2, w: .28, h: .36 }, art: 'slip', digit: '4',
+    text: "ORDER SLIP  No. 4\nFour guests, in costume. Table by the window.\nCamel's part: PATIENCE.\nThey said they would wait. They are still waiting.\n\nTaken by: R." },
+  { id: 'slip_cat', kind: 'paper', night: 2, title: 'Order slip #7', where: 'Left vent', cam: 'ventL', at: { x: -5.6, y: 0.04, z: -0.6, ry: 0, rx: -Math.PI / 2, w: .28, h: .36 }, art: 'slip', digit: '7',
+    text: "ORDER SLIP  No. 7\nCaller gave no name. Rang just before six, wanted it by six.\nCat's part: NERVE.\nIt took nerve to place an order that could not be filled.\n\nTaken by: R." },
+  { id: 'slip_goat', kind: 'paper', night: 3, title: 'Order slip #1', where: 'Prize Corner', cam: 'prize', at: { x: -11.9, y: 1.72, z: -19.9, ry: 0.3, rx: -Math.PI / 2, w: .28, h: .36 }, art: 'slip', digit: '1',
+    text: "ORDER SLIP  No. 1\n12 cupcakes. Four candles on each. Do not forget the candles.\nGoat's part: MEMORY.\nIt remembers the order. It does not remember who placed it.\n\nTaken by: R." },
+  { id: 'slip_falcon', kind: 'paper', night: 4, title: 'Order slip #2', where: 'Game Area', cam: 'game', at: { x: 13.6, y: 0.02, z: -19.4, ry: 0, rx: -Math.PI / 2, w: .28, h: .36 }, art: 'slip', digit: '2',
+    text: "ORDER SLIP  No. 2\nDeliver by six. Roller skates. Do not stop.\nFalcon's part: HUNGER.\nA delivery that has not arrived keeps getting hungrier.\n\nTaken by: R." },
+  { id: 'transfer_log', kind: 'paper', night: 3, title: 'Whiteboard: transfer log', where: 'Parts & Service', cam: 'parts', at: { x: 2.4, y: 1.7, z: -29.86, ry: 0, w: 1.4, h: .9 }, art: 'board',
+    text: "QERH COOPERATIONS. PARTS & SERVICE\nSOUL TRANSFER LOG (project Fresh Start)\n\nCamel -> Toy body ....... took\nCat -> Toy body ......... took\nGoat -> Toy body ........ took\nFalcon -> Toy body ...... took, but keeps going back to the old one\n\nNOTE: it splits in four every time. Nobody here knows why four. Do not ask the night guard." },
+  { id: 'musicbox_card', kind: 'paper', night: 3, title: 'Card taped under the music box', where: 'Prize Corner', cam: 'prize', at: { x: -10.9, y: 0.02, z: -19.1, ry: 0, rx: -Math.PI / 2, w: .3, h: .22 }, art: 'paper',
+    text: "SALEM'S CANDY. FRONT DESK\nThe tune is the HOLD MUSIC. While it plays, the caller is still on the line.\nWind it every night. If the music stops, the line drops, and whoever was holding comes to find out why.\n\nHis name is Ibrahim. He has been holding since the night of the order." },
+  { id: 'chute_plan', kind: 'paper', night: 4, title: 'Blueprint: the order chute', where: "Kid's Cove", cam: 'kids', at: { x: -7.5, y: 1.35, z: -24.45, ry: 0, w: 1.0, h: .7 }, art: 'plan',
+    text: "ABDULLA'S CAFETERIA. KITCHEN TO TABLES\nThe order chute runs behind every party room and out through the ceiling vents. Food went down it. Orders came back up it.\n\nSalem's Candy built a candy mascot to ride the chute and hand things out at the vents. It is called GELLY. It was built to deliver, and it still delivers. It just never knocks." },
+  { id: 'bell_tag', kind: 'paper', night: 4, title: 'Tag on a small round animatronic', where: 'The stage', cam: 'stage', at: { x: 3.4, y: 0.42, z: -19.2, ry: 0.4, rx: -Math.PI / 2, w: .22, h: .3 }, art: 'slip',
+    text: "COMPLAINTS DEPARTMENT\nBIDOOF rings the bell once for every complaint.\nBidoof does not hurt anyone. Bidoof only takes the light, because the light means the shop is open, and the shop is closed.\n\nIf Bidoof is laughing, someone complained about you." },
+  { id: 'report', kind: 'paper', night: 5, title: 'Police report excerpt', where: 'Parts & Service', cam: 'parts', at: { x: -3.2, y: 1.6, z: -29.5, ry: 0, w: .5, h: .65 }, art: 'paper',
+    text: "POLICE REPORT (excerpt)\nWitness: R. (age 17 at the time). Counter staff, Salem's Candy.\nStatement: the witness took a phone order at 5:58 pm, wrote it down, and did not pass it on to the kitchen. The witness says the caller never gave a name, and that the phone kept ringing afterwards with nobody on the line.\n\nFiled with Qerh Cooperations, claim Q-0007. Reopened this week." },
+  { id: 'cupcake', kind: 'paper', night: 6, title: 'A cupcake with a note', where: 'Your office', cam: null, at: { x: 1.95, y: 1.45, z: -2.38, ry: 0, w: .26, h: .26 }, art: 'cupcake',
+    text: "A single cupcake with four candles. The note reads: \"Your order is ready.\"\n\nThe handwriting is yours, Rashid. You wrote this one down a long time ago, and nobody ever came for it.\n\nDo not eat it. If you do, the order is complete, and they will have nothing left to wait for." },
+
+  { id: 'invite', kind: 'paper', night: 1, title: 'Birthday invitation', where: 'Party Room 2', cam: 'partyR', at: { x: 11.8, y: 0.845, z: -7.0, ry: 0.2, rx: -Math.PI / 2, w: .3, h: .4 }, art: 'invite',
+    text: "YOU ARE INVITED!\nA costume party at Abdulla's Cafeteria.\nCome as a CAMEL, a CAT, a GOAT or a FALCON.\nCupcakes at six, table by the window.\nRSVP by phone. The line is never busy.\n\nFrom: the four of us (we have been best friends since school)." },
+  { id: 'mask_tag', kind: 'paper', night: 2, title: "Label inside the Zayed mask", where: 'Your office', cam: null, at: { x: -1.9, y: 1.5, z: -2.38, ry: 0, w: .26, h: .34 }, art: 'slip',
+    text: "STAFF CAP (ABDULLA'S CAFETERIA)\nWhoever wears this is ON SHIFT.\nA customer waiting on an order does not take it from staff. They ask staff for it, and staff say it is coming.\nReturn to the hook by the kitchen door at close.\n\nDoes not work on the hungry or on those still holding." },
+  { id: 'memo_doors', kind: 'paper', night: 3, title: 'Qerh memo: the doors', where: 'Your office', cam: null, at: { x: -2.35, y: 2.25, z: -2.38, ry: 0, w: .34, h: .44 }, art: 'paper',
+    text: "QERH COOPERATIONS. INTERNAL\nRe: new location, door hardware.\nFresh Start's slogan is OPEN DOOR POLICY and legal says we should honour it. The old building's doors kept being kicked in from the inside. The order has to be able to ARRIVE.\n\nInstall no doors. Issue the night guard a flashlight and the old staff cap. Do not tell the guard why the cap works.\n\n(Cheaper than the lawsuit.)" },
+  { id: 'recipe', kind: 'paper', night: 3, title: 'Cupcake recipe card', where: 'Prize Corner', cam: 'prize', at: { x: -10.5, y: 1.3, z: -21.88, ry: 0, w: .3, h: .4 }, art: 'paper',
+    text: "SALEM'S CUPCAKES, makes a dozen\nVanilla, pink icing.\nCandles: FOUR on every cake. One for each who waits.\n\n(In Abdulla's handwriting, underneath) If the order is ever late, bake it again. A promise is a recipe too." },
+  { id: 'ticket', kind: 'paper', night: 3, title: 'Hold ticket', where: 'Prize Corner', cam: 'prize', at: { x: -12.35, y: 1.72, z: -19.7, ry: -0.2, rx: -Math.PI / 2, w: .2, h: .28 }, art: 'slip',
+    text: "YOU ARE CALLER 1 OF 1\nEstimated wait: until delivered.\nPlease stay on the line. Your call is important to us.\n\n(The ink has been gone over many times, as if someone kept re-writing it.)" },
+  { id: 'abdulla_photo', kind: 'paper', night: 4, title: 'Photo: the owner', where: 'The stage', cam: 'stage', at: { x: -6.6, y: 1.8, z: -21.88, ry: 0, w: .6, h: .8 }, art: 'photo',
+    text: "On the back: \"Abdulla, closing night.\"\nHe is in the gold camel costume he wore to deliver, holding the phone to his ear and smiling at the camera.\n\nSomeone has written underneath, in different ink: \"He never took the costume off after the last order. He told us he was still on shift.\"" },
+  { id: 'salem_letter', kind: 'paper', night: 4, title: "Letter from Salem to Abdulla", where: 'Game Area', cam: 'game', at: { x: 12.9, y: 1.9, z: -21.88, ry: 0, w: .34, h: .44 }, art: 'paper',
+    text: "Abdulla,\nThe cafeteria's line is yours until Friday, then it moves to my counter. I will build mascots for the candy shop, a camel, a cat, a goat and a falcon, and I will name them after the four who ordered the party. They will outlast both of us.\n\nBe careful with that phone. It rings a little too clearly.\n\n- Salem" },
+  { id: 'skates', kind: 'paper', night: 4, title: 'Receipt: roller skates', where: 'Game Area', cam: 'game', at: { x: 12.4, y: 0.02, z: -18.5, ry: 0.6, rx: -Math.PI / 2, w: .22, h: .3 }, art: 'slip',
+    text: "ROLL & RUN SKATE SHOP\nOne pair, size 40, white with orange laces.\nBought by: Abdulla's Cafeteria (delivery).\n\nNote: for the new rider. He is fast, but he is always late." },
+  { id: 'ledger', kind: 'paper', night: 5, title: 'Kitchen ledger', where: 'Parts & Service', cam: 'parts', at: { x: -0.3, y: 1.5, z: -29.86, ry: 0, w: .5, h: .65 }, art: 'paper',
+    text: "ORDER #0\n12 cupcakes, 4 candles each. By six.\nStatus: NOT DELIVERED\nAmount due: -\nPaid in advance with: one promise.\n\nEntered by: A. (the pen has pressed through the page)" },
+  { id: 'schedule', kind: 'paper', night: 5, title: "Staff schedule: Salem's Candy", where: 'Prize Corner', cam: 'prize', at: { x: -13.2, y: 2.2, z: -21.88, ry: 0, w: .7, h: .5 }, art: 'paper',
+    text: "COUNTER STAFF\nR. ...... 3 pm to close. BREAK 6:00 to 6:20.\n\nKITCHEN (ABDULLA'S, until Friday)\nA. ...... all day. Stays late.\n\nPhones: the old cafeteria number rings at the counter from this week." },
+  { id: 'line_log', kind: 'paper', night: 5, title: 'Telecom log: the old number', where: 'Main Hallway', cam: 'hall', at: { x: -1.11, y: 1.6, z: -8.5, ry: Math.PI / 2, w: .5, h: .65 }, art: 'paper',
+    text: "QERH TELECOM, LINE AUDIT\nNumber: the old cafeteria line.\nCalls received since the night of the order: 3,214.\nEvery one at 5:58 pm. Every one answered on EXTENSION 2 (the kitchen) by the first ring.\nThe kitchen has no phone.\n\nRecommend: do not disconnect the line. Nobody who tried has been able to explain why." },
+  { id: 'qerh_file', kind: 'paper', night: 5, title: 'Qerh claim file Q-0007: cover note', where: 'Parts & Service', cam: 'parts', at: { x: -1.7, y: 1.6, z: -29.86, ry: 0, w: .45, h: .6 }, art: 'paper',
+    text: "CLAIM Q-0007. OPEN SINCE ORDER NIGHT\nThe building cannot be sold while the order is open.\nThe cheapest way to close a file is to deliver the order, or to close the witness.\n\nWe do not want the order delivered. We want the file closed. Both are possible if the police arrive first.\n\n(Initialled by the adjuster.)" },
+  { id: 'rashid_note', kind: 'paper', night: 6, title: "Rashid's own note", where: 'Your office', cam: null, at: { x: 2.88, y: 1.5, z: -0.5, ry: -Math.PI / 2, w: .3, h: .4 }, art: 'paper',
+    text: "(in your handwriting, years old)\nIf I ever go back I will say sorry to the table by the window.\nI took the call, I wrote it down, I went on my break. Nobody was hurt. I just never made sure the cake got there. It was only a cake. It was only ever a cake.\n\nI think a promise is bigger than a cake." },
+  { id: FINAL_ID, kind: 'final', night: 0, title: 'ORDER #0', where: 'The four slips', cam: null,
+    text: "ORDER #0\nTaken by: R.\n\nIn the week the cafeteria closed, its phone number was moved to the Salem's Candy counter. That evening a caller rang the old number and asked for twelve cupcakes, four candles on each, delivered by six. Rashid, seventeen and behind the counter, wrote it down and went on his break. Nobody passed it to the kitchen. Abdulla, who had stayed behind to close the cafeteria's kitchen, heard the extension ring, picked it up, and promised it would arrive.\n\nIt never did.\n\nThe cupcakes were for a costume party: four friends who came as a camel, a cat, a goat and a falcon. They waited by the window until the lights went out, and then they went home. Nobody was hurt. That is the part Qerh's file leaves out. Nothing happened except a promise that was never kept.\n\nThe order cannot be cancelled and cannot be completed, so it split into the four things it needed to survive: someone to wait (Camel), someone to call (Cat), someone to remember (Goat), someone to deliver (Falcon). Ibrahim holds the line. Gelly rides the chute. Bidoof rings the bell. Abdulla picks up the phone.\n\nThey are not coming to hurt you, Rashid. They are coming to deliver what you wrote down.\n\nThe police are at the door at six. They do not know what is inside. Whether you open the door, or eat the cupcake, or hang up, is the only part of the order nobody has written yet." }
+];
+for (let n = 1; n <= 6; n++) DOCS.push({ id: 'call' + n, kind: 'call', night: n, title: `Phone call, night ${n} (transcript)`, where: `Survive night ${n}`, cam: null, text: (CALLS[n] || []).join('\n\n') });
+
+export const byId = (id) => DOCS.find((d) => d.id === id);
+export const found = () => stats.lore || (stats.lore = {});
+export const has = (id) => !!found()[id];
+export function collect(id) { const d = byId(id); if (!d || has(id)) return false; found()[id] = Date.now(); saveStats(); return true; }
+export const countFound = () => DOCS.filter((d) => d.kind !== 'final' && has(d.id)).length;
+export const total = () => DOCS.filter((d) => d.kind !== 'final').length;
+export const slipsFound = () => DOCS.filter((d) => d.digit).every((d) => has(d.id));
+/* The puzzle: the digits on the four slips, in the order the bodies were made. */
+export const tryCode = (c) => { if (String(c).trim() === CODE) { collect(FINAL_ID); return true; } return false; };
+export const hint = (d) => (d.kind === 'call' ? `Survive night ${d.night} and hear the call.` : d.kind === 'final' ? 'Four slips, four digits. Put them in the order the bodies were made.' : `Look for it on the cameras from night ${d.night}. Area: ${d.where}.`);

@@ -1,0 +1,23 @@
+{
+ "name": "fnaz2",
+ "version": "0.7.1",
+ "private": true,
+ "scripts": {
+  "build": "esbuild src/main.js --bundle --format=iife --outfile=game.bundle.js --minify && esbuild src/debug.js --bundle --format=iife --outfile=debug.bundle.js --minify",
+  "dev": "esbuild src/main.js --bundle --format=iife --outfile=game.bundle.js",
+  "test": "node tests/ai.test.mjs",
+  "peer": "peerjs --port 9000 --path /"
+ },
+ "devDependencies": {
+  "@eslint/js": "^10.0.1",
+  "esbuild": "0.28.2",
+  "eslint": "^10.15.0",
+  "globals": "^17.14.0",
+  "peer": "^1.0.2",
+  "three": "0.187.0"
+ },
+ "type": "module",
+ "dependencies": {
+  "peerjs": "^1.5.5"
+ }
+}
