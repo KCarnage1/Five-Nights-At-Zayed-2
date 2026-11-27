@@ -38,7 +38,7 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/FiveNightsAtZayeds2-win32-x64.zip --clobber
           else
-            gh release create "$TAG" dist/FiveNightsAtZayeds2-win32-x64.zip --target "$GITHUB_SHA" --title "Five Nights at Zayed's 2 ${TAG#v}" --generate-notes
+            gh release create "$TAG" dist/FiveNightsAtZayeds2-win32-x64.zip --draft --target "$GITHUB_SHA" --title "Five Nights at Zayed's 2 ${TAG#v}" --generate-notes
           fi
 
   macos:
@@ -68,3 +68,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload "$TAG" dist/FiveNightsAtZayeds2-mac-${{ matrix.arch }}.zip --clobber
+
+  # the release only becomes public once Windows and both Mac builds are attached
+  publish:
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release edit "$TAG" --draft=false --latest
