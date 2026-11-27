@@ -45,6 +45,7 @@ jobs:
     needs: windows # the Windows job creates the release; this one adds its zips to it
     runs-on: macos-latest
     strategy:
+      fail-fast: false
       matrix:
         arch: [arm64, x64]
     steps:
