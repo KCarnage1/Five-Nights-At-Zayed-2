@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { buildMap, dressMap, buildBeam, ROOMS, CAMS } from './map.js';
 import { signMats } from './decor.js';
 import { buildZayed, animate } from './models/cast.js';
@@ -29,6 +34,23 @@ const NAMES = { toyZayed: 'Toy Zayed the Camel', toyBubbles: 'Toy Zayed the Cat'
 const canvas = $('#gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3;
+/* visual effects: the scene is drawn into a buffer, a soft glow is added to the bright parts (lamps, signs, the flashlight), then a last pass adds a little
+ * colour fringing at the edges, edge shading and film grain. Off on Low quality and in Settings; it turns itself off if the game cannot keep up. */
+const FxShader = { uniforms: { tDiffuse: { value: null }, t: { value: 0 }, cam: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform sampler2D tDiffuse; uniform float t; uniform float cam; varying vec2 vUv; float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } void main(){ vec2 d = vUv - 0.5; float r = dot(d, d); float ca = 0.0014 + r * 0.007; vec3 col = vec3(texture2D(tDiffuse, vUv + d * ca).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - d * ca).b); col *= 1.0 - smoothstep(0.12, 0.62, r) * 0.55; float g = hash(vUv * vec2(1280.0, 720.0) + fract(t) * 91.0) - 0.5; col += g * (0.05 + cam * 0.04); gl_FragColor = vec4(col, 1.0); }' };
+let fxc = null, fxRender = null, fxBloom = null, fxShader = null;
+const fxOn = () => cfg.fx && cfg.quality !== 'low' && !G.fxOff;
+function fxBuild() {
+  const pr = renderer.getPixelRatio(), sz = renderer.getSize(new THREE.Vector2());
+  const rt = new THREE.WebGLRenderTarget(Math.max(2, sz.x * pr), Math.max(2, sz.y * pr), { type: THREE.HalfFloatType, samples: 2 });
+  fxc = new EffectComposer(renderer, rt); fxc.setPixelRatio(pr); fxc.setSize(sz.x, sz.y);
+  fxRender = new RenderPass(scene, camV); fxBloom = new UnrealBloomPass(new THREE.Vector2(sz.x / 2, sz.y / 2), 0.1, 0.35, 0.93); fxShader = new ShaderPass(FxShader);
+  fxc.addPass(fxRender); fxc.addPass(new OutputPass()); fxc.addPass(fxBloom); fxc.addPass(fxShader); // tone mapping first, then only near-white pixels glow, so the flashlight does not wash the picture out
+}
+function draw(cam) {
+  if (!fxOn()) { renderer.render(scene, cam); return; }
+  if (!fxc) fxBuild(); fxRender.camera = cam; fxShader.uniforms.t.value = performance.now() / 1000; fxShader.uniforms.cam.value = G.cam ? 1 : 0; fxc.render();
+}
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x030206); scene.fog = new THREE.FogExp2(0x040308, 0.03);
 const hemi = new THREE.HemisphereLight(0x8a86c0, 0x1c1018, 0.16); scene.add(hemi);
 const map = buildMap(scene); buildLoreItems(scene); const propsReady = dressMap(scene).catch(() => 0);
@@ -78,7 +100,7 @@ function closeModal() { $('#modal').hidden = true; $('#modal').innerHTML = ''; }
 const modalOpen = () => !$('#modal').hidden;
 const TABS = {
   Audio: [{ k: 'master', t: 'range', l: 'Master volume', min: 0, max: 100 }, { k: 'sfx', t: 'range', l: 'Effects', min: 0, max: 100 }, { k: 'music', t: 'range', l: 'Music box', min: 0, max: 100 }],
-  Video: [{ k: 'autoRes', t: 'toggle', l: 'Smooth frame rate', p: 'If the game runs slowly, draw the picture at a lower resolution until it runs smoothly, then raise it again.' }, { k: 'quality', t: 'select', l: 'Quality', o: [['low', 'Low (best for phones)'], ['medium', 'Medium'], ['high', 'High']], p: 'Lower quality renders fewer pixels. Try Low if the game stutters.' }, { k: 'fov', t: 'range', l: 'Field of view', min: 55, max: 95 }, { k: 'brightness', t: 'range', l: 'Brightness', min: 60, max: 150 }, { k: 'uiScale', t: 'range', l: 'HUD size', min: 80, max: 130 }, { k: 'shake', t: 'toggle', l: 'Screen shake' }, { k: 'flashing', t: 'toggle', l: 'Flashing effects', p: 'Turn off to remove bright flashes and flicker.' }, { k: 'fps', t: 'toggle', l: 'Show FPS' }, { t: 'button', l: 'Fullscreen', b: 'Toggle', act: () => toggleFull() }],
+  Video: [{ k: 'fx', t: 'toggle', l: 'Visual effects', p: 'Glow, soft edge shading and film grain. Turn this off if the game is slow. It is always off on Low quality.' }, { k: 'autoRes', t: 'toggle', l: 'Smooth frame rate', p: 'If the game runs slowly, draw the picture at a lower resolution until it runs smoothly, then raise it again.' }, { k: 'quality', t: 'select', l: 'Quality', o: [['low', 'Low (best for phones)'], ['medium', 'Medium'], ['high', 'High']], p: 'Lower quality renders fewer pixels. Try Low if the game stutters.' }, { k: 'fov', t: 'range', l: 'Field of view', min: 55, max: 95 }, { k: 'brightness', t: 'range', l: 'Brightness', min: 60, max: 150 }, { k: 'uiScale', t: 'range', l: 'HUD size', min: 80, max: 130 }, { k: 'shake', t: 'toggle', l: 'Screen shake' }, { k: 'flashing', t: 'toggle', l: 'Flashing effects', p: 'Turn off to remove bright flashes and flicker.' }, { k: 'fps', t: 'toggle', l: 'Show FPS' }, { t: 'button', l: 'Fullscreen', b: 'Toggle', act: () => toggleFull() }],
   Controls: [{ t: 'binds' }, { t: 'button', l: 'Default keys', b: 'Reset keys', act: () => { for (const [k] of BINDS) setCfg(k, DEFAULTS[k]); settings('Controls'); toast('Keys reset'); } }, { t: 'info', l: 'Gamepad', p: 'A: flashlight (hold) \u00B7 B: mask (hold) \u00B7 X: wind the music box \u00B7 Y: cameras \u00B7 LB / RB: seal the left / right vent \u00B7 left stick or D-pad: look \u00B7 Start: pause.' }],
   Gameplay: [{ k: 'sens', t: 'range', l: 'Look sensitivity', min: 40, max: 200 }, { k: 'invert', t: 'toggle', l: 'Invert look' }, { t: 'button', l: 'Tutorial', b: 'Replay on Night 1', act: () => { stats.tutorial = false; stats.tutSteps = {}; saveStats(); toast('The tutorial will play again on Night 1'); } }, { k: 'toggleMask', t: 'toggle', l: 'Mask: tap to toggle', p: 'Off = hold to wear it.' }, { k: 'toggleLight', t: 'toggle', l: 'Flashlight: tap to toggle', p: 'Off = hold to shine it.' }, { k: 'haptics', t: 'toggle', l: 'Vibration (phones)' }, { k: 'hints', t: 'toggle', l: 'On-screen hints' }, { k: 'calls', t: 'toggle', l: 'Phone calls' }, { k: 'voice', t: 'toggle', l: 'Read calls aloud', p: 'Uses your device\'s text-to-speech voice.' }, { k: 'subtitles', t: 'toggle', l: 'Subtitles' }, { k: 'autopause', t: 'toggle', l: 'Pause when the tab loses focus' }],
   Accessibility: [{ k: 'textSize', t: 'range', l: 'Text size', min: 100, max: 160, p: 'Makes the clock, meters, hints, captions and tutorial bigger.' }, { k: 'contrast', t: 'toggle', l: 'High contrast HUD', p: 'Solid black panels, white text and thick outlines.' }, { k: 'cues', t: 'toggle', l: 'Shape and text cues', p: 'Adds percentages, the word LOW, striped low meters and a warning badge when something is in the office, so colour is never the only signal.' }, { k: 'captions', t: 'toggle', l: 'Sound captions', p: 'Shows a short line with an arrow for sounds: vent clanks, footsteps and the music box.' }, { k: 'assist', t: 'toggle', l: 'Assist mode', p: 'Gives you a quarter more time before something in the office strikes. Applies from the next night. Coins are not reduced.' }, { k: 'tutorial', t: 'toggle', l: 'Show the tutorial on Night 1', p: 'Turn on to see the tips again.' }, { t: 'button', l: 'Replay the tutorial', b: 'Reset', act: () => { stats.tutorial = false; stats.tutSteps = {}; saveStats(); setCfg('tutorial', true); settings('Accessibility'); toast('The tutorial will show on Night 1'); } }],
@@ -127,6 +149,7 @@ const AD = { n: 0, sum: 0, good: 0 };
 function adapt(raw) {
   if (!cfg.autoRes || G.mode === 'title' || document.hidden || raw > 250) { AD.n = 0; AD.sum = 0; return; }
   AD.n++; AD.sum += raw; if (AD.n < 45) return; const avg = AD.sum / AD.n; AD.n = 0; AD.sum = 0;
+  if (avg > 40 && (G.scale || 1) <= 0.55 && fxOn()) { G.fxOff = true; AD.n = 0; return; } // still too slow at the lowest resolution: drop the effects
   if (avg > 34 && (G.scale || 1) > 0.5) { G.scale = Math.max(0.5, (G.scale || 1) * 0.85); AD.good = 0; applyQuality(); }
   else if (avg < 19 && (G.scale || 1) < 1 && ++AD.good >= 4) { G.scale = Math.min(1, (G.scale || 1) * 1.1); AD.good = 0; applyQuality(); } else if (avg >= 19) AD.good = 0;
 }
@@ -455,7 +478,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   pollPad(); adapt(now - last); let dt = Math.min(0.1, (now - last) / 1000); last = now;
   const w = innerWidth, h = innerHeight, pr = renderer.getPixelRatio();
-  if (G.sized !== w + 'x' + h + 'x' + pr) { G.sized = w + 'x' + h + 'x' + pr; renderer.setSize(w, h, false); player.aspect = camV.aspect = w / h; player.updateProjectionMatrix(); camV.updateProjectionMatrix(); applyFov(); }
+  if (G.sized !== w + 'x' + h + 'x' + pr) { G.sized = w + 'x' + h + 'x' + pr; renderer.setSize(w, h, false); if (fxc) { fxc.setPixelRatio(pr); fxc.setSize(w, h); } player.aspect = camV.aspect = w / h; player.updateProjectionMatrix(); camV.updateProjectionMatrix(); applyFov(); }
   if (!G.ready) return;
   if (cfg.fps) { fpsN++; fpsT += dt; if (fpsT >= 0.5) { $('#fps').textContent = Math.round(fpsN / fpsT) + ' fps'; fpsN = 0; fpsT = 0; } }
   if (!dbg.hidden) dbg.textContent = `${Math.round(1 / Math.max(dt, 0.001))} fps · mode ${G.mode}${G.S ? ' · ' + G.label + ' · t ' + G.S.t.toFixed(1) + 's · bat ' + Math.round(G.S.battery) + ' · box ' + Math.round(G.S.box) : ''}\nnet ${G.net ? G.net.state + ' ' + (G.net.role || '') + ' ' + G.net.code + ' ' + G.net.ping + 'ms' : '-'} · errors ${errLog.length}${errLog.length ? '\n' + errLog.slice(-2).join('\n') : ''}\nF3 hides this · /debug.html runs the self-tests`;
@@ -506,23 +529,23 @@ function frame(now) {
   if (G.mode === 'title') {
     for (const id in map.lights) map.lights[id].intensity = 0; officeLight.intensity = 0; camLight.intensity = 0; flash.intensity = 0;
     const dark = titleOn > 0 && cfg.flashing; map.lights.main.intensity = dark ? 0 : 13 + Math.sin(now / 900) * 1.5; camLight.position.set(Math.sin(now / 2300) * 7, 3.6, -17); camLight.color.setHSL((now / 12000) % 1, 0.65, 0.62); camLight.intensity = dark ? 0 : 5 + Math.sin(now / 700) * 1.5; flicker(now);
-    player.position.set(Math.sin(now / 6000) * 1.3, 2.35, -13.3); player.lookAt(Math.sin(now / 8000) * 0.7, 1.7, -20.2); renderer.render(scene, player); return;
+    player.position.set(Math.sin(now / 6000) * 1.3, 2.35, -13.3); player.lookAt(Math.sin(now / 8000) * 0.7, 1.7, -20.2); draw(player); return;
   }
   beam.set(false, now); camLight.color.setHex(0xe8f0ff); hemi.intensity = 0.16; G.shake = Math.max(0, G.shake - dt); const shake = cfg.shake ? G.shake * 0.03 : 0;
   for (const id in map.lights) map.lights[id].intensity = 0;
   if (G.cam && G.mode === 'play') {
     const c = CAMS[G.cam]; camV.position.set(...c.pos); camV.lookAt(...c.look); camV.position.x += Math.sin(now / 900) * 0.04;
     map.lights[c.room].intensity = c.room.startsWith('vent') ? 4 : 16; camLight.position.set(...c.pos); camLight.intensity = c.room.startsWith('vent') ? 1.5 : 5;
-    officeLight.intensity = 0; flash.intensity = 0; renderer.render(scene, camV);
+    officeLight.intensity = 0; flash.intensity = 0; draw(camV);
   } else {
     camLight.intensity = 0; if (!G.scareWho) { if (G.mode === 'play') { const w = Math.sin(now / 131) * 0.3 + Math.sin(now / 47) * 0.18, dip = cfg.flashing && Math.random() < 0.02 ? 3 : 0; officeLight.intensity = 6 + (cfg.flashing ? w : 0) - dip; officeLight.color.setRGB(1, 0.78 + w * 0.05, 0.54 + w * 0.08 + dip * 0.05); hemi.intensity = 0.16 + dip * 0.04; } else officeLight.intensity = 7; }
     if (G.mode === 'gallery') { // turntable
       const b = bots[ORDER[gi]]; if (!b.galH) { b.root.position.set(0, 0, 0); b.root.scale.setScalar(1); b.root.rotation.set(0, 0, 0); b.root.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(b.root); b.galH = Math.max(0.5, bb.max.y); } const gs = Math.min(1.7, 2.3 / b.galH); b.root.scale.setScalar(gs); b.root.position.set(0, 1.15 - b.galH * gs * 0.5 + 0.35, -58.6); b.root.rotation.set(0, Math.sin(now / 1600) * 0.4, 0); animate(b, dt, 'idle'); officeLight.position.set(1.2, 2.6, -56.2); officeLight.intensity = 16;
-      player.position.set(0, 1.15, -55.3); player.rotation.set(-0.02, 0, 0, 'YXZ'); flash.intensity = 0; renderer.render(scene, player); officeLight.position.set(0, 2.7, 0.5); return;
+      player.position.set(0, 1.15, -55.3); player.rotation.set(-0.02, 0, 0, 'YXZ'); flash.intensity = 0; draw(player); officeLight.position.set(0, 2.7, 0.5); return;
     }
     flash.intensity = G.S && G.S.flashOn && live ? 260 : titleFlash ? 260 : 0; beam.set(flash.intensity > 0 && G.mode === 'play', now); flicker(now); scene.fog.density = 0.03 + Math.sin(now / 3100) * 0.004 + (flash.intensity > 0 ? 0.004 : 0);
     player.rotation.set(Math.abs(G.yaw) > 0.9 ? -0.32 : -0.05, -G.yaw, 0, 'YXZ');
-    player.position.set(Math.sin(now / 1500) * 0.01 + (Math.random() - .5) * shake, 1.35, 0.6); renderer.render(scene, player);
+    player.position.set(Math.sin(now / 1500) * 0.01 + (Math.random() - .5) * shake, 1.35, 0.6); draw(player);
   }
 }
 addEventListener('visibilitychange', () => { if (document.hidden && cfg.autopause && G.mode === 'play' && !G.coop) pause(true); });

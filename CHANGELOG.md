@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.10.0
+- Visual effects: a soft glow on the brightest lights, a touch of colour fringing at the edges, edge shading and film grain. Turn it off in Settings, Video, if the game is slow. It is off on Low quality, and the game turns it off by itself if it cannot keep up.
+
 ## 0.9.2
 - Quality of life: rebind every key in Settings, Controls (a key that is already used swaps places), with Space, M, Tab and the arrows kept as extras.
 - Gamepad support: A flashlight, B mask, X wind the music box, Y cameras, LB / RB seal the vents (or switch camera), stick or D-pad to look, Start to pause.
