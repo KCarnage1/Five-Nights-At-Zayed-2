@@ -68,6 +68,15 @@ function buildGolden() { // Golden Abdulla: the old Camel body, all gold
   g.root.traverse((o) => { if (o.isMesh && o.material && !seen.has(o.material)) { seen.add(o.material); const m = o.material.clone(); m.color.set(0xd9a521); if (m.emissive) { m.emissive.set(0x5a3b00); m.emissiveIntensity = 0.8; } if ('map' in m) m.map = null; o.material = m; } });
   return g;
 }
+const eyes = {}; // two glowing eyes for each character: all you see of them in the dark hall and vents
+const _eh = new THREE.Vector3(), _ed = new THREE.Vector3();
+function makeEyes() { const m = new THREE.MeshBasicMaterial({ color: 0xf4f0d8 }), g = new THREE.SphereGeometry(0.075, 8, 6); for (const w of WHO) { const o = new THREE.Group(); for (const x of [-1, 1]) { const e = new THREE.Mesh(g, m); e.position.x = x * 0.1; o.add(e); } o.visible = false; scene.add(o); eyes[w] = o; } }
+function updateEyes(now) {
+  const S = G.S, live = G.mode === 'play' && S && !G.cam && !G.scareWho;
+  for (const w of WHO) { const o = eyes[w]; if (!o) continue; const at = live ? S.pos[w] : '', dark = (at === 'hall' || at === 'ventL' || at === 'ventR') && S.aimedAt !== at && w !== 'ibrahim' && (CAST[w].kind !== 'runner' || true);
+    o.visible = !!dark && (Math.sin(now / 90 + WHO.indexOf(w) * 3) > -0.92); if (!dark) continue; // a rare blink
+    const b = bots[w]; b.root.updateMatrixWorld(true); b.head.getWorldPosition(_eh); o.position.copy(_eh); o.position.y += 0.28 * b.root.scale.y; _ed.set(player.position.x - _eh.x, 0, player.position.z - _eh.z).normalize(); o.rotation.y = Math.atan2(_ed.x, _ed.z); o.position.x += _ed.x * 0.22; o.position.z += _ed.z * 0.22; }
+}
 function makeBot(w) {
   const c = CAST[w];
   bots[w] = w === 'ibrahim' ? buildIbrahim() : w === 'gelly' ? buildGelly() : w === 'bidoof' ? buildBidoof() : buildZayed(c.body, c.toy ? 'toy' : 'withered');
@@ -89,7 +98,11 @@ function startNight(n, opts = {}) {
   else say('Hold F or click for the flashlight. Hold M for the mask. C opens the cameras.', 6000);
 }
 const NIGHT_LINE = { 1: "Qerh Cooperations. The new location. Please do not read the old paperwork.", 2: 'Night two. The vents are older than the building.', 3: 'The line is still open. Keep the music playing.', 4: 'Two more have arrived. One only laughs.', 5: 'Claim Q-0007 has been reopened.', 6: 'Six o\'clock. The police are at the door.' };
-function intro(label) { const n = G.S && G.S.night, line = !G.opts.label || G.opts.coop ? NIGHT_LINE[n] || '' : ''; const d = document.createElement('div'); d.className = 'intro'; d.innerHTML = `<b>${label}</b><span>12:00 AM</span>${line ? `<em>${esc(line)}</em>` : ''}`; document.body.appendChild(d); setTimeout(() => d.remove(), line ? 4200 : 3200); }
+function intro(label) { const n = G.S && G.S.night, line = !G.opts.label || G.opts.coop ? NIGHT_LINE[n] || '' : ''; const d = document.createElement('div'); d.className = 'intro'; d.innerHTML = `<span class="clk">12:00 AM</span><b>${label}</b>${line ? `<em>${esc(line)}</em>` : ''}`; document.body.appendChild(d); setTimeout(() => d.remove(), line ? 4200 : 3200); }
+function sixAM(done) { // 5 AM rolls over to 6 AM on a black screen, like the original
+  const d = document.createElement('div'); d.className = 'sixam'; d.innerHTML = '<div class="roll"><i>5:00 AM</i><i>6:00 AM</i></div>'; document.body.appendChild(d); G.mode = 'rolling';
+  setTimeout(() => { d.remove(); G.mode = 'play'; done(); }, cfg.flashing ? 3300 : 2200);
+}
 let hintT = 0; const say = (t, ms = 3000) => { if (!cfg.hints && ms < 5000 && !/is in the office|running|ran out/.test(t)) return; $('#hint').textContent = t; hintT = ms; };
 const toast = (t) => { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { e.hidden = true; }, 2600); };
 const fmtTime = (sec) => { const m = sec / (HOUR_SEC / 60); const h = Math.floor(m / 60); return (h === 0 ? 12 : h) + ':' + String(Math.floor(m % 60)).padStart(2, '0') + ' AM'; };
@@ -167,6 +180,7 @@ function home() {
     <div class="foot">v${Online.VERSION} · ${stats.wins} win${stats.wins === 1 ? '' : 's'} · ${stats.deaths} death${stats.deaths === 1 ? '' : 's'}<span id="kb"> · F3 debug</span></div></div></div><div class="corner"><span class="coins" id="coins">${ic('coin')}${stats.coins}</span></div>`;
   $('#mNew').onclick = () => maybeIntro(() => startNight(u)); $('#mNights').onclick = nightSelect; $('#mCustom').onclick = () => toast('The Custom Night is coming soon'); $('#mDaily').onclick = () => toast('The Daily challenge is coming soon'); $('#mExtras').onclick = extras; $('#mSet').onclick = () => settings(); $('#mCoop').onclick = () => coop.menu(); $('#mShop').onclick = () => openShop(ctx); $('#coins').onclick = () => openShop(ctx);
   s.querySelectorAll('.tmenu button').forEach((b) => b.addEventListener('pointerenter', () => Snd.click()));
+  clearInterval(G.titleGl); G.titleGl = setInterval(() => { const so = $('#staticOv'); if (G.mode === 'title' && so && Math.random() < 0.4) { so.classList.remove('gl'); void so.offsetWidth; so.classList.add('gl'); } }, 2600);
   Online.beat('title', 0);
 }
 const refreshHome = () => { if (G.mode === 'title' && $('#screen').querySelector('.title') && !$('#screen').hidden) { const c = $('#coins'); if (c) c.innerHTML = ic('coin') + stats.coins; } };
@@ -434,7 +448,7 @@ function apply(fx) {
     else if (f.type === 'boxout') { Snd.chime(); say('The music box ran out. Wind it from the Prize Corner camera!', 4000); }
     else if (f.type === 'revived') { Snd.chime(); say('The lucky charm saved you!', 3000); buzz(80); }
     else if (f.type === 'kill') { G.cam = null; buzz([200, 60, 200]); G.scareWho = f.who; G.scareT = 0; Snd.scare(); $('#scareBar').hidden = false; $('#maskOv').classList.remove('on'); $('#camUI').hidden = true; }
-    else if (f.type === 'win') { Snd.chime(); over(true); }
+    else if (f.type === 'win') { G.cam = null; $('#camUI').hidden = true; Snd.chime(); sixAM(() => over(true)); }
   }
 }
 
@@ -523,6 +537,7 @@ function frame(now) {
     if (t > 1.75) { officeLight.intensity = 7; b.root.visible = false; fl.style.opacity = 0; fl.style.background = '#fff'; document.body.classList.remove('scaring', 'scarecut'); applyFov(); over(false); }
   } 
   if (live && !G.scareWho) placeAll(dt); else if (!live) placedS = null;
+  updateEyes(now);
   { const sh = map.shutters; if (sh) for (const v of ['ventL', 'ventR']) { const o = sh[v]; if (!o) continue; const want = live && G.S && G.S.seal[v] > 0 ? 1 : 0; o.k += (want - o.k) * Math.min(1, dt * 10); const k = Math.max(0.05, o.k); o.plate.scale.y = k; o.plate.position.y = 1.15 - 0.55 * k; const sealed = o.k > 0.5; o.lamp.material.color.setHex(sealed ? 0xff2020 : 0x00ff55); o.lamp.material.emissive.setHex(sealed ? 0xff2020 : 0x00ff55); o.glow.color.setHex(sealed ? 0xff2020 : 0x00ff55); } }
   { const gb = bots.golden; if (gb) { const here = live && !G.scareWho && G.S && G.S.gold && G.S.gold.state === 'here' && !G.cam; gb.root.visible = here || G.scareWho === 'golden'; if (here) { G.goldT = (G.goldT || 0) + dt; gb.root.scale.setScalar(1.1); gb.root.position.set(Math.sin(G.goldT * 40) * 0.015, 0, -3.4 + Math.min(1.2, G.goldT * 0.4)); gb.root.lookAt(0, 0, 0); animate(gb, dt, 'idle'); } } }
   document.body.classList.toggle('cam-on', !!(G.cam && G.mode === 'play'));
@@ -562,7 +577,7 @@ async function boot() {
   const nap = () => new Promise((r) => setTimeout(r, 25));
   bar(0.05, 'Building the pizzeria…'); await nap();
   let i = 0; for (const w of WHO) { bar(0.1 + (i++ / WHO.length) * 0.6, 'Assembling ' + NAMES[w] + '…'); makeBot(w); await nap(); }
-  makeGolden(); G.ready = true; bar(0.72, 'Loading faces…');
+  makeGolden(); makeEyes(); G.ready = true; bar(0.72, 'Loading faces…');
   await Promise.all(['zayed', 'bubbles', 'taffy', 'sherbet'].map(faceReady)); startLiveFaces();
   bar(0.8, 'Loading models…'); await Promise.race([propsReady, new Promise((r) => setTimeout(r, 6000))]);
   bar(0.9, 'Warming up the lights…'); for (const x of WHO) bots[x].root.visible = false;

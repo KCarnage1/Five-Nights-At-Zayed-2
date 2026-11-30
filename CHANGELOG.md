@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.2
+- A more Five Nights look: a dark text menu with a >> marker, a monospace title and clock, an occasional static glitch on the title, a "12:00 AM" card at the start of every night, and the clock rolling from 5 AM to 6 AM when you win.
+- Anything standing in the dark hallway or vents shows as a pair of glowing eyes until you light it with the flashlight.
+
 ## 0.10.1
 - Admin: the Online tab now lists every player who is online with what they are doing (night, hour, flashlight, music box, who is near the office) and lets the admin send a message, kill their light, drain the battery, unwind the music box, send Golden Abdulla, speed up their night, send an animatronic to the office, or give coins, to one player or to everyone. Players see a short summary of their night go to the server only while "Show that I am online" is on in Settings.
 

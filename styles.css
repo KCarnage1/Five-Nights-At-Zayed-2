@@ -295,3 +295,23 @@ body.noflash .intro b{animation:none}
 #hBar{display:block;width:90px;height:4px;margin:5px 0 0 auto;background:#ffffff22;border-radius:3px;overflow:hidden}#hBar u{display:block;height:100%;width:0;background:linear-gradient(90deg,#c99556,#ffd24a);transition:width .5s linear}
 .bindbtn{min-width:90px}.row p{margin:4px 0 0;opacity:.75;font-size:13px}
 .prow{margin:8px 0;padding:8px;background:#ffffff0d;border-radius:8px;text-align:left}.prow small{display:block;opacity:.75;margin:3px 0 6px}.ptools{display:flex;flex-wrap:wrap;gap:4px}.ptools .sm{padding:5px 8px;font-size:12px}
+
+/* the original's look: a vertical text menu with a >> marker, monospace type, a clock card, the 5 AM to 6 AM roll, a flickering title */
+:root{--fnaf:'Lucida Console','Courier New',ui-monospace,monospace}
+.title .top{text-align:left;justify-self:start;padding-left:clamp(10px,5vw,80px)}
+.title h1{font-family:var(--fnaf)!important;font-weight:700!important;text-transform:uppercase;color:#f4efe0!important;letter-spacing:.06em;text-shadow:0 0 14px #000,0 0 3px #000,2px 2px 0 #3a0000}.title h1 em{font-family:var(--fnaf)!important;color:#e8453c!important;font-style:normal!important}
+.title .tag1{font-family:var(--fnaf);letter-spacing:.3em}
+.title .bottom{justify-items:start;padding-left:clamp(10px,5vw,80px)}
+.tmenu{flex-direction:column;flex-wrap:nowrap;align-items:flex-start;gap:0;max-width:none}
+.tmenu button{background:none!important;border:0!important;box-shadow:none!important;transform:none!important;border-radius:0!important;padding:5px 8px!important;font:400 clamp(20px,3.2vw,34px) var(--fnaf)!important;letter-spacing:.1em!important;text-transform:none!important;color:#e8e2d0!important;text-shadow:0 0 9px #000,0 0 2px #000}
+.tmenu button small{display:inline!important;margin-left:14px;font-size:.5em;opacity:.55;letter-spacing:.05em}
+.tmenu button:before{content:'>> ';opacity:0;color:#ffd24a}.tmenu button.main:before{opacity:1}.tmenu button:hover:before,.tmenu button:focus-visible:before{opacity:1;animation:recblink .8s steps(2) infinite}
+.tmenu button:hover,.tmenu button:focus-visible{color:#fff!important;text-shadow:0 0 12px #ffd24a88,0 0 2px #000}
+#hud,#hud .m label,#hClock,#hNight{font-family:var(--fnaf)}#hClock{font-weight:700;text-shadow:0 0 6px #000,1px 1px 0 #000}
+.intro{background:#000}.intro .clk{display:block;font:700 clamp(40px,9vw,96px) var(--fnaf);color:#f4efe0;letter-spacing:.06em;animation:clkflick 1.2s steps(1) both}.intro b{font:400 clamp(20px,3.6vw,40px) var(--fnaf)!important;color:#f4efe0!important;margin-top:10px;animation:none!important}
+@keyframes clkflick{0%{opacity:0}10%{opacity:1}14%{opacity:.2}22%{opacity:1}30%{opacity:.4}40%,100%{opacity:1}}
+.sixam{position:fixed;inset:0;z-index:70;background:#000;display:grid;place-items:center;pointer-events:none;animation:sixIn .4s both}.sixam .roll{height:1.2em;overflow:hidden;font:700 clamp(40px,9vw,96px)/1.2 var(--fnaf);color:#f4efe0;letter-spacing:.06em}.sixam .roll i{display:block;font-style:normal;animation:sixRoll 1.4s .9s cubic-bezier(.5,0,.3,1) both;text-align:center}
+@keyframes sixIn{from{opacity:0}to{opacity:1}}@keyframes sixRoll{from{transform:translateY(0)}to{transform:translateY(-100%)}}
+body.noflash .intro .clk{animation:none}
+@media (prefers-reduced-motion:reduce){.intro .clk,.sixam .roll i{animation-duration:.01s}}
+.tmenu button small{display:none!important}.tmenu button.main small{display:inline!important}
