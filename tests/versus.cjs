@@ -3,7 +3,7 @@ const assert = require('assert');
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const mk = async (name) => { const ctx = await b.newContext({ viewport: { width: 900, height: 520 } }); const p = await ctx.newPage(); p.errs = []; p.on('pageerror', (e) => p.errs.push(name + ' ' + e.message)); await p.goto((process.env.BASE || 'http://localhost:8766') + '/index.html?peer=localhost:9000'); await p.waitForSelector('#ldGo:not([hidden])', { timeout: 60000 }); await p.click('#ldGo'); await p.waitForTimeout(700); return p; };
-  const host = await mk('host'), guest = await mk('guest');
+  const host = await mk('host'), guest = await mk('guest'); globalThis.__dump = async () => { for (const [n, p] of [['host', host], ['guest', guest]]) { try { console.log(n, 'screen:', await p.evaluate(() => (document.querySelector('#screen').innerText || '').slice(0, 140).replace(/\n/g, ' | ')), '| net:', await p.evaluate(() => JSON.stringify({ st: FNAZ2.G.net.state, role: FNAZ2.G.net.role }))); } catch (e) { console.log(n, 'dump failed'); } } };
   await host.click('#mCoop'); await host.click('#chost'); await host.waitForSelector('.code', { timeout: 60000 });
   const code = (await host.textContent('.code')).trim();
   await guest.click('#mCoop'); await guest.click('#cjoin'); await guest.fill('#cc', code); await guest.click('#cj');
@@ -26,4 +26,4 @@ const assert = require('assert');
   console.log('guest sees:', gt); console.log('host sees:', ht); assert.ok(/YOU WIN/.test(gt) && /GAME OVER/.test(ht));
   await guest.screenshot({ path: '/tmp/vs-end-guest.png' });
   const errs = [...host.errs, ...guest.errs]; console.log(errs.length ? 'ERRORS ' + errs.join('|') : 'no page errors'); await b.close(); process.exit(errs.length ? 1 : 0);
-})().catch((e) => { console.error('FAILED', e.message); process.exit(1); });
+})().catch(async (e) => { console.error('FAILED', e.message); if (globalThis.__dump) await globalThis.__dump(); process.exit(1); });
