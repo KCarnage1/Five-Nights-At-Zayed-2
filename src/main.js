@@ -22,6 +22,7 @@ import { openShop, dailyReward } from './shopui.js';
 import { initCoop } from './coop.js';
 import { startPresence } from './presence.js';
 import { playCartridge } from './minigame.js';
+import { startRemote } from './remote.js';
 import { initAdmin } from './adminui.js';
 import { ic } from './icons.js';
 import * as Lore from './lore.js';
@@ -104,7 +105,7 @@ const TABS = {
   Controls: [{ t: 'binds' }, { t: 'button', l: 'Default keys', b: 'Reset keys', act: () => { for (const [k] of BINDS) setCfg(k, DEFAULTS[k]); settings('Controls'); toast('Keys reset'); } }, { t: 'info', l: 'Gamepad', p: 'A: flashlight (hold) \u00B7 B: mask (hold) \u00B7 X: wind the music box \u00B7 Y: cameras \u00B7 LB / RB: seal the left / right vent \u00B7 left stick or D-pad: look \u00B7 Start: pause.' }],
   Gameplay: [{ k: 'sens', t: 'range', l: 'Look sensitivity', min: 40, max: 200 }, { k: 'invert', t: 'toggle', l: 'Invert look' }, { t: 'button', l: 'Tutorial', b: 'Replay on Night 1', act: () => { stats.tutorial = false; stats.tutSteps = {}; saveStats(); toast('The tutorial will play again on Night 1'); } }, { k: 'toggleMask', t: 'toggle', l: 'Mask: tap to toggle', p: 'Off = hold to wear it.' }, { k: 'toggleLight', t: 'toggle', l: 'Flashlight: tap to toggle', p: 'Off = hold to shine it.' }, { k: 'haptics', t: 'toggle', l: 'Vibration (phones)' }, { k: 'hints', t: 'toggle', l: 'On-screen hints' }, { k: 'calls', t: 'toggle', l: 'Phone calls' }, { k: 'voice', t: 'toggle', l: 'Read calls aloud', p: 'Uses your device\'s text-to-speech voice.' }, { k: 'subtitles', t: 'toggle', l: 'Subtitles' }, { k: 'autopause', t: 'toggle', l: 'Pause when the tab loses focus' }],
   Accessibility: [{ k: 'textSize', t: 'range', l: 'Text size', min: 100, max: 160, p: 'Makes the clock, meters, hints, captions and tutorial bigger.' }, { k: 'contrast', t: 'toggle', l: 'High contrast HUD', p: 'Solid black panels, white text and thick outlines.' }, { k: 'cues', t: 'toggle', l: 'Shape and text cues', p: 'Adds percentages, the word LOW, striped low meters and a warning badge when something is in the office, so colour is never the only signal.' }, { k: 'captions', t: 'toggle', l: 'Sound captions', p: 'Shows a short line with an arrow for sounds: vent clanks, footsteps and the music box.' }, { k: 'assist', t: 'toggle', l: 'Assist mode', p: 'Gives you a quarter more time before something in the office strikes. Applies from the next night. Coins are not reduced.' }, { k: 'tutorial', t: 'toggle', l: 'Show the tutorial on Night 1', p: 'Turn on to see the tips again.' }, { t: 'button', l: 'Replay the tutorial', b: 'Reset', act: () => { stats.tutorial = false; stats.tutSteps = {}; saveStats(); setCfg('tutorial', true); settings('Accessibility'); toast('The tutorial will show on Night 1'); } }],
-  Online: [{ k: 'liveFaces', t: 'toggle', l: 'Live profile pictures', p: 'Characters can use the current Discord profile picture of the person they are based on. Your device loads the picture from Discord. Off keeps the pictures that came with the game.' }, { k: 'share', t: 'toggle', l: 'Show that I am online', p: 'Tells the developer the game is open: a random ID, the version, your device type and the screen you are on. No name, no account, no location.' }, { k: 'broker', t: 'text', l: 'Custom matchmaking server', p: 'Leave empty for the default. Format host:port, for example localhost:9000.' }, { t: 'status' }],
+  Online: [{ k: 'liveFaces', t: 'toggle', l: 'Live profile pictures', p: 'Characters can use the current Discord profile picture of the person they are based on. Your device loads the picture from Discord. Off keeps the pictures that came with the game.' }, { k: 'share', t: 'toggle', l: 'Show that I am online', p: 'Tells the developer the game is open, shows a summary of your night, and lets the developer send in-game events like a message or a visit: a random ID, the version, your device type and the screen you are on. No name, no account, no location.' }, { k: 'broker', t: 'text', l: 'Custom matchmaking server', p: 'Leave empty for the default. Format host:port, for example localhost:9000.' }, { t: 'status' }],
   Data: [{ t: 'update' }, { t: 'button', l: 'Reset settings', b: 'Reset', act: () => { resetSettings(); settings('Data'); toast('Settings reset'); } }, { t: 'button', l: 'Erase progress and stats', b: 'Erase…', danger: true, act: () => { if (confirm('Erase all nights beaten and stats?')) { resetProgress(); settings('Data'); toast('Progress erased'); if (G.mode === 'title') home(); } } }]
 };
 function settings(tab = 'Audio') {
@@ -579,13 +580,14 @@ async function boot() {
 }
 const ctx = { G, $, esc, toast, say, openModal, closeModal, startNight, home, over, Snd, bots, apply, NAMES, CAMS, selectCam, refreshHome, applyCosmetics, leaveToMenu, unlocked };
 coop = initCoop(ctx); admin = initAdmin(ctx);
+startRemote({ G, WHO, say, apply, earn: (n) => Shop.earn(n) });
 applyDisplay();
 requestAnimationFrame(frame);
 const slow = setTimeout(() => { const m = $('#ldMsg'); if (m && $('#loading')) m.textContent += ' Still working. The first load can take a while on slower devices.'; }, 15000);
 boot().then(() => clearTimeout(slow), (e) => { clearTimeout(slow); const w = $('#ldWarn'); if (w) { w.hidden = false; w.textContent = 'The game could not finish loading (' + (e && e.message || e) + '). Reload the page. If it keeps happening, tell us which device and browser you use.'; } });
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/[?&]peer=/.test(location.search) && location.hostname !== 'localhost') navigator.serviceWorker.register('sw.js').catch(() => {});
 startPresence();
-window.FNAZ2 = { playCartridge, Lore, loreScreen, faceCanvas, refreshFaces, renderer, propsReady, G, startNight, bots, step, placeAll, scene, camV, player, home, settings, pause, cfg, stats };
+window.FNAZ2 = { get admin() { return admin; }, playCartridge, Lore, loreScreen, faceCanvas, refreshFaces, renderer, propsReady, G, startNight, bots, step, placeAll, scene, camV, player, home, settings, pause, cfg, stats };
 
 /* the update banner: shown on every screen when a newer build is published */
 {

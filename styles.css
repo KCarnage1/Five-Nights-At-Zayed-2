@@ -294,3 +294,4 @@ body.noflash .intro b{animation:none}
 /* time left in the night, under the clock */
 #hBar{display:block;width:90px;height:4px;margin:5px 0 0 auto;background:#ffffff22;border-radius:3px;overflow:hidden}#hBar u{display:block;height:100%;width:0;background:linear-gradient(90deg,#c99556,#ffd24a);transition:width .5s linear}
 .bindbtn{min-width:90px}.row p{margin:4px 0 0;opacity:.75;font-size:13px}
+.prow{margin:8px 0;padding:8px;background:#ffffff0d;border-radius:8px;text-align:left}.prow small{display:block;opacity:.75;margin:3px 0 6px}.ptools{display:flex;flex-wrap:wrap;gap:4px}.ptools .sm{padding:5px 8px;font-size:12px}

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.10.1
+- Admin: the Online tab now lists every player who is online with what they are doing (night, hour, flashlight, music box, who is near the office) and lets the admin send a message, kill their light, drain the battery, unwind the music box, send Golden Abdulla, speed up their night, send an animatronic to the office, or give coins, to one player or to everyone. Players see a short summary of their night go to the server only while "Show that I am online" is on in Settings.
+
 ## 0.10.0
 - Visual effects: a soft glow on the brightest lights, a touch of colour fringing at the edges, edge shading and film grain. Turn it off in Settings, Video, if the game is slow. It is off on Low quality, and the game turns it off by itself if it cannot keep up.
 

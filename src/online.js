@@ -6,6 +6,7 @@ export const VERSION = typeof APP_VERSION === 'string' ? APP_VERSION : 'dev'; //
 export const status = { online: null, lastNews: null, lastBeat: 0 };
 let pid = ''; try { pid = localStorage.getItem('fnaz_pid') || ''; if (!/^[A-Za-z0-9-]{8,40}$/.test(pid)) { pid = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now().toString(36)).replace(/[^A-Za-z0-9-]/g, '').slice(0, 36); localStorage.setItem('fnaz_pid', pid); } } catch (e) { pid = 'anon' + Math.random().toString(36).slice(2, 10); }
 
+export const getPid = () => pid;
 export async function rpc(name, args, ms = 6000) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
   try {
