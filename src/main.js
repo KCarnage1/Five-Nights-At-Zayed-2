@@ -282,6 +282,7 @@ function pause(on) {
 }
 function pauseScreen() { const s = $('#screen'); s.hidden = false; s.className = 'screen'; s.innerHTML = `<div class="panel pausebox"><h2>${G.coop ? 'Menu' : 'Paused'}</h2><p class="hint">${G.label} at ${(G.S.hour === 0 ? 12 : G.S.hour)} AM${G.coop ? '. The night keeps running for your partner.' : ''}</p><div class="stack"><button class="big" id="pr">Resume</button><button class="big alt" id="ps">Settings</button><button class="big alt" id="pf">Fullscreen</button><button class="big alt" id="pm">${G.coop ? 'Leave the room' : 'Quit to menu'}</button></div><p class="hint">Esc or P also resumes.</p></div>`; $('#pr').onclick = () => pause(false); $('#ps').onclick = () => settings(); $('#pf').onclick = toggleFull; $('#pm').onclick = () => { if (G.coop) coop.leave(); G.mode = 'title'; home(); }; }
 function over(win) {
+  const vsGuest = !!(G.coop && G.coop.versus && G.guest);
   Calls.stop(); const n = G.S.night, cheated = !!(G.S.cheated || (G.adm && G.adm.used)); G.mode = win ? 'won' : 'dead'; G.cam = null; G.light = false; G.mask = false; $('#hud').hidden = true; $('#camUI').hidden = true; $('#maskOv').classList.remove('on'); $('#scareBar').hidden = true; $('#call').hidden = true; $('#staticOv').classList.remove('on'); document.body.classList.remove('playing'); const pk = $('#pings'); if (pk) pk.hidden = true;
   let rw = { parts: [], total: 0 };
   if (!cheated && win && n <= 6 && (!G.opts.label || G.opts.coop)) for (let k = 1; k <= n; k++) Lore.collect('call' + k);
@@ -297,8 +298,8 @@ function over(win) {
   const next = win && n < OPEN_NIGHTS && !G.opts.label ? `<button class="big" id="nx">Night ${n + 1}</button>` : '';
   const buttons = coopMode ? (guest ? '<p class="pulse">Waiting for the host to start again…</p>' : `<button class="big" id="rt">Play again</button>`) + '<button class="big alt" id="tt">Leave</button>' : `${next}<button class="big ${next ? 'alt' : ''}" id="rt">${win ? 'Replay' : 'Try again'}</button><button class="big alt" id="tt">Menu</button>`;
   s.innerHTML = win
-    ? `<div><h1>6 AM</h1><h2>You survived ${G.label}</h2><p>${n === 6 && !G.opts.label ? (Lore.has(Lore.FINAL_ID) ? 'The sun is up. You know whose order this was. The door is yours to open, Rashid.' : Lore.countFound() >= Math.round(Lore.total() * 0.6) ? 'The sun is up, and the police are at the door. You hold most of the pieces. Four numbers in the case file would tell you the rest.' : 'The sun is up. The police at the door are no longer the worst thing in the building. There is more to find in the cameras, from the first night on.') : 'The sun is up. The bodies are still. For now.'}${win && n >= OPEN_NIGHTS && !G.opts.label ? ' More nights are coming soon.' : ''}</p>${pay}${assistNote}${buttons}</div>`
-    : `<div class="deathcard"><h1 class="gameover">GAME OVER</h1><h2>${NAMES[G.scareWho] || 'Something'} got you</h2><p>You lasted until ${fmtTime(G.S.t)}.</p>${DEATH_LINE[G.scareWho] ? `<p class="quote">${DEATH_LINE[G.scareWho]}</p>` : ''}<p>${hintFor(G.scareWho)}</p>${pay}${assistNote}${buttons}</div>`;
+    ? `<div><h1>6 AM</h1><h2>${vsGuest ? 'The sun came up. The guard survived.' : 'You survived ' + G.label}</h2><p>${n === 6 && !G.opts.label ? (Lore.has(Lore.FINAL_ID) ? 'The sun is up. You know whose order this was. The door is yours to open, Rashid.' : Lore.countFound() >= Math.round(Lore.total() * 0.6) ? 'The sun is up, and the police are at the door. You hold most of the pieces. Four numbers in the case file would tell you the rest.' : 'The sun is up. The police at the door are no longer the worst thing in the building. There is more to find in the cameras, from the first night on.') : 'The sun is up. The bodies are still. For now.'}${win && n >= OPEN_NIGHTS && !G.opts.label ? ' More nights are coming soon.' : ''}</p>${pay}${assistNote}${buttons}</div>`
+    : `<div class="deathcard">${vsGuest ? '<h1 class="gameover">YOU WIN</h1><h2>You caught the guard</h2>' : '<h1 class="gameover">GAME OVER</h1><h2>' + (NAMES[G.scareWho] || 'Something') + ' got you</h2>'}<p>You lasted until ${fmtTime(G.S.t)}.</p>${DEATH_LINE[G.scareWho] ? `<p class="quote">${DEATH_LINE[G.scareWho]}</p>` : ''}<p>${hintFor(G.scareWho)}</p>${pay}${assistNote}${buttons}</div>`;
   if ($('#nx')) $('#nx').onclick = () => startNight(n + 1, { }); 
   if ($('#rt')) $('#rt').onclick = () => (coopMode ? coop.again() : startNight(n, G.opts));
   if (!win && !coopMode && !G.opts.daily && Math.random() < 0.35) { const b = document.createElement('button'); b.className = 'big alt'; b.id = 'cartBtn'; b.textContent = '\u25B6 A cartridge is in the machine'; b.onclick = () => playCartridge(); const row = $('#rt') && $('#rt').parentElement; if (row) row.appendChild(b); } // an 8-bit minigame, only sometimes, never counts for anything
@@ -312,7 +313,7 @@ const buzz = (p) => { if (cfg.haptics && navigator.vibrate) try { navigator.vibr
 const canPlay = () => G.mode === 'play' && !G.paused && !G.scareWho && !G.guest;
 const setLight = (v) => { if (!canPlay() || G.cam) { if (!v) G.light = false; return; } G.light = v; };
 const pressLight = () => { if (cfg.toggleLight) setLight(!G.light); else setLight(true); }; const releaseLight = () => { if (!cfg.toggleLight) setLight(false); };
-const setMask = (v) => { if (!canPlay()) { if (!v) G.mask = false; return; } if (v && G.cam && !G.coop) toggleCam(); /* pulling the mask down closes the cameras */ if (v && G.cam && !G.coop) return; if (v !== G.mask) Snd.mask(v); G.mask = v; };
+const setMask = (v) => { if (!canPlay()) { if (!v) G.mask = false; return; } if (v && G.cam && (!G.coop || G.coop.versus)) toggleCam(); /* pulling the mask down closes the cameras */ if (v && G.cam && (!G.coop || G.coop.versus)) return; if (v !== G.mask) Snd.mask(v); G.mask = v; };
 const pressMask = () => { if (cfg.toggleMask) setMask(!G.mask); else setMask(true); }; const releaseMask = () => { if (!cfg.toggleMask) setMask(false); };
 addEventListener('pointermove', (e) => { const v = (e.clientX / innerWidth - 0.5) * 2 * 1.45 * (cfg.sens / 100) * (cfg.invert ? -1 : 1); G.yawT = Math.max(-1.45, Math.min(1.45, v)); });
 canvas.addEventListener('pointerdown', (e) => { if (e.button !== 2 && tryPickup(e)) return; if (e.button !== 2) pressLight(); });
@@ -358,7 +359,7 @@ const tutVisit = () => { const S = G.S; if (!S || S.dead || S.won) return; S.pos
 const camIds = Object.keys(CAMS);
 function toggleCam() {
   if (G.mode !== 'play' || G.paused || G.guest || G.scareWho) return;
-  if (G.coop) { toast('Your partner has the cameras'); return; }
+  if (G.coop && !G.coop.versus) { toast('Your partner has the cameras'); return; }
   if (G.cam) { G.cam = null; $('#camUI').hidden = true; $('#bCam').classList.remove('on'); Snd.click(); return; }
   if (G.mask) setMask(false);
   G.cam = G.camLast || 'stage'; $('#camUI').hidden = false; $('#bCam').classList.add('on'); selectCam(G.cam); Snd.click();
@@ -516,7 +517,7 @@ function frame(now) {
     const S = G.S; stats.seconds += dt; G.yaw += (G.yawT - G.yaw) * Math.min(1, dt * 6);
     const aim = G.yaw < -0.9 ? 'ventL' : G.yaw > 0.9 ? 'ventR' : 'hall';
     let fx = [];
-    if (!G.guest) { const rc = G.coop ? G.coop.remote : null; const sealReq = G.sealReq; G.sealReq = null; fx = step(S, dt * G.speed, { seal: sealReq, mask: G.mask, flash: G.light && !G.cam, aim, cam: rc ? rc.cam : G.cam, wind: rc ? rc.wind : G.wind, coop: !!G.coop }); if (G.coop) coop.hostTick(dt, fx); } else coop.guestTick(dt);
+    if (!G.guest) { const rc = G.coop ? G.coop.remote : null; const sealReq = G.sealReq; G.sealReq = null; fx = step(S, dt * G.speed, { seal: sealReq, mask: G.mask, flash: G.light && !G.cam, aim, cam: rc && !G.coop.versus ? rc.cam : G.cam, wind: rc && !G.coop.versus ? rc.wind : G.wind, coop: !!G.coop && !G.coop.versus, vsMove: G.coop && G.coop.versus ? (() => { const v = G.coop.vsMove; G.coop.vsMove = null; return v; })() : undefined }); if (G.coop) coop.hostTick(dt, fx); } else coop.guestTick(dt);
     if (admin) admin.frame();
     apply(fx); Snd.box(S.box, dt); Snd.hum(0.04 + (G.cam ? 0.02 : 0)); Snd.frame(dt, !!(G.light && !G.cam), S.battery, G.mask, S.pos);
     if (G.mask) { G.breathT -= dt; if (G.breathT <= 0) { Snd.breath(); G.breathT = 1.4; } }

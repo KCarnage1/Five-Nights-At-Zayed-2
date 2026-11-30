@@ -29,7 +29,7 @@ const assert = require('assert');
   await guest.evaluate(() => document.querySelector('#pings button[data-k=hall]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await host.waitForTimeout(600);
   const hint = await host.textContent('#hint'); console.log('host hint:', hint); assert.ok(/Operator/.test(hint));
   // win together
-  await host.evaluate(() => { FNAZ2.G.S.t = 479.9; }); await host.waitForTimeout(1500);
+  await host.evaluate(() => { FNAZ2.G.S.t = 479.9; }); await host.waitForTimeout(6500); // the 5 AM to 6 AM roll plays first
   console.log('after win host', JSON.stringify(await mode(host)), 'guest', JSON.stringify(await mode(guest)));
   assert.strictEqual((await mode(guest)).mode, 'won'); assert.strictEqual((await mode(host)).mode, 'won');
   await host.click('#rt'); await host.waitForTimeout(2000); console.log('again → guest', JSON.stringify(await mode(guest))); assert.strictEqual((await mode(guest)).mode, 'play');

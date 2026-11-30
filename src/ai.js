@@ -50,11 +50,12 @@ export function newNight(night, seed = 1, opts = {}) {
   const S = { night, rs: seed >>> 0, t: 0, hour: 0, lv, pos: {}, acc: {}, since: {}, hold: {}, box: 100, boxOut: 0, battery: 100, flashDead: 0, flashOn: false, aimedAt: null, aimT: 0,
     mods: Object.assign({ drain: 1, charge: 1, box: 1, revive: 0, maskSpeed: 12, strike: 1 }, opts.mods || {}), mask: 0, seal: { ventL: 0, ventR: 0 }, sealCd: { ventL: 0, ventR: 0 }, cheat: null, dead: null, won: false, runT: {}, offT: {}, inv: !!opts.inv, wind: false };
   S.gold = { state: 'idle', wait: 30 + grand(S) * 60, n: 0, lit: false, t: 0, gs: (seed * 2654435761) >>> 0 }; // its own random stream, so it never shifts the rest of the night
+  if (opts.vs) { S.vs = { who: opts.vs, cd: 0 }; S.gold.n = 99; S.mods.box = 0; } // versus: a person moves this one animatronic; nothing else acts on its own
   WHO.forEach((w) => { S.pos[w] = CAST[w].home; S.acc[w] = rand(S) * CAST[w].every; S.since[w] = 0; });
   return S;
 }
 
-const nexts = (w, at) => {
+export const nexts = (w, at) => {
   let ns = GRAPH[at] ? GRAPH[at].slice() : [];
   if (w === 'gelly') { if (at === 'kids') ns = ['main']; if (at === 'main') ns = ['ceiling', 'kids']; if (at === 'ceiling') ns = ['ventL', 'ventR', 'ceiling']; }
   else { ns = ns.filter((n) => n !== 'ceiling' && n !== 'kids'); }
@@ -97,6 +98,18 @@ export function step(S, dt, input) {
   S.aimedAt = S.flashOn ? input.aim || null : null;
   S.wind = !!input.wind && input.cam === 'prize';
   if (S.cheat && S.cheat.freeze) return fx;
+  // versus: the person playing the animatronic asks to move; one move at a time, with a wait between moves
+  if (S.vs) {
+    const w = S.vs.who, def = CAST[w], at = S.pos[w], to = input.vsMove; S.vs.cd = Math.max(0, S.vs.cd - dt);
+    if (to && S.vs.cd <= 0 && at !== 'office' && !S.dead) {
+      if (to === 'office') {
+        if (def.entry.includes(at)) {
+          if (S.seal[at] > 0 || S.aimedAt === at) { leave(S, w, fx, nexts(w, at)[0] || at, true); S.vs.cd = 3; } // a sealed vent or the flashlight pushes you back
+          else { S.pos[w] = 'office'; S.offT[w] = 0; fx.push({ type: 'enter', who: w, from: at }); S.vs.cd = 1; }
+        }
+      } else if (nexts(w, at).includes(to)) { S.pos[w] = to; fx.push({ type: 'move', who: w, from: at, to }); S.vs.cd = def.kind === 'runner' ? 1.2 : def.kind === 'crawler' ? 2 : 2.6; }
+    }
+  }
   // Golden Abdulla: appears in the hall now and then. Put the mask on, or turn the flashlight off if it was on, and he vanishes. Ignore him and the game ends.
   const g = S.gold, gc = GOLD_CHANCE[Math.min(5, S.night - 1)];
   if (g.state === 'idle') {
@@ -110,15 +123,16 @@ export function step(S, dt, input) {
     const def = CAST[w], lvl = Math.min(20, S.lv[w] + (S.lv[w] > 0 ? hb : 0)); if (lvl <= 0 && w !== 'ibrahim') continue;
     const at = S.pos[w];
     if (def.kind === 'puppet') { puppet(S, dt, lvl, fx); continue; }
-    if (def.kind === 'runner') { runner(S, w, dt, lvl, input, fx); continue; }
+    if (def.kind === 'runner' && !(S.vs && S.vs.who === w)) { runner(S, w, dt, lvl, input, fx); continue; }
     if (at === 'office') { // inside the office: they strike unless you are masked
       S.offT[w] = (S.offT[w] || 0) + dt;
       if (def.kind === 'nuisance') { S.flashDead = Math.max(S.flashDead, 1.5); if (masked && S.offT[w] > 1.2) leave(S, w, fx, 'main'); else if (S.offT[w] > 14) leave(S, w, fx, 'hall'); continue; }
-      if (masked) { if (S.offT[w] > 1.0 + rand(S) * 1.2) leave(S, w, fx, def.kind === 'crawler' ? 'ceiling' : 'main'); }
+      if (masked && def.kind !== 'runner') { if (S.offT[w] > 1.0 + rand(S) * 1.2) leave(S, w, fx, def.kind === 'crawler' ? 'ceiling' : 'main'); }
       // strike: night 1 grace and the assist multiplier from settings (1 = normal, 1.25 = a quarter more time before they strike)
       else if (S.offT[w] > (3.4 + (S.night === 1 ? 1.2 : S.night === 2 ? 0 : 0) - Math.min(1.2, lvl * 0.06)) * S.mods.strike) { if (!S.inv) { if (revive(S, w, fx)) continue; S.dead = w; fx.push({ type: 'kill', who: w }); return fx; } }
       continue;
     }
+    if (S.vs && S.vs.who === w) continue; // a person moves this one
     S.acc[w] += dt;
     if (S.acc[w] < def.every) continue;
     S.acc[w] = 0;

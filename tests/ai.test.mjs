@@ -1,4 +1,4 @@
-import { newNight, step, WHO, HOUR_SEC } from '../src/ai.js';
+import { newNight, step, WHO, HOUR_SEC, nexts, CAST } from '../src/ai.js';
 import assert from 'node:assert';
 import { survival, measure } from './balance.mjs';
 // 1. a full night with the player doing nothing: something must eventually kill.
@@ -64,4 +64,15 @@ console.log('ai ok: idle kills', dead + '/20, competent wins', won + '/20');
   assert(shown, 'Golden Abdulla shows up when due'); assert(killed || S.dead, 'ignored, Golden Abdulla ends the night');
   S = mk(3); let gone = false; for (let i = 0; i < 400 && !S.dead; i++) { const here = S.gold.state === 'here'; const fx = step(S, 0.05, { mask: here }); gone ||= fx.some((f) => f.type === 'goldengone'); if (gone) break; } assert(gone && S.dead !== 'golden', 'the mask makes Golden Abdulla vanish');
   console.log('ai ok: Golden Abdulla appears, kills when ignored, vanishes for the mask');
+}
+
+// 7. versus: a person drives one animatronic. Nothing else moves, a walk through the building works, a masked guard sends it away, an unmasked one loses
+{
+  const who = 'toyBubbles', path = (from, goal) => { const seen = { [from]: null }, q = [from]; while (q.length) { const c = q.shift(); if (c === goal) break; for (const n of nexts(who, c)) if (!(n in seen)) { seen[n] = c; q.push(n); } } const p = []; for (let c = goal; c !== from; c = seen[c]) p.unshift(c); return p; };
+  const play = (mask, aim) => { const S = newNight(2, 5, { levels: { [who]: 5 }, vs: who }); const others = JSON.stringify(Object.entries(S.pos).filter(([k]) => k !== who)); let route = path(S.pos[who], CAST[who].entry[0]).concat('office'), fxs = [];
+    for (let i = 0; i < 4000 && !S.dead && !S.won; i++) { const fx = step(S, 0.05, { vsMove: route[0], mask, flash: !!aim, aim: aim || null }); fxs.push(...fx); if (fx.some((f) => (f.type === 'move' || f.type === 'enter') && f.who === who)) route.shift(); if (S.pos[who] === 'office' && !mask) route = []; }
+    return { S, others, fxs }; };
+  const a = play(false); assert(a.S.dead === who, 'versus: an unmasked guard is caught (' + a.S.dead + ')'); assert(a.others === JSON.stringify(Object.entries(a.S.pos).filter(([k]) => k !== who)), 'versus: nothing else moves');
+  const m = play(true); assert(!m.S.dead && m.fxs.some((f) => f.type === 'leave' && f.who === who), 'versus: a masked guard sends it away');
+  console.log('ai ok: versus movement, entering, the mask and the kill');
 }

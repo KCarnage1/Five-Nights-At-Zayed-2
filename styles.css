@@ -336,3 +336,10 @@ body.noflash .intro .clk{animation:none}
 .intro .cf{width:clamp(70px,12vw,120px);margin:0 auto 14px;display:block}.intro .cf .mh,.intro .cf .hh{transform-origin:50px 50px}.intro .cf .mh{animation:cfm 1.8s cubic-bezier(.4,0,.2,1) both}.intro .cf .hh{animation:cfh 1.8s cubic-bezier(.4,0,.2,1) both}
 @keyframes cfm{from{transform:rotate(-1080deg)}to{transform:rotate(0)}}@keyframes cfh{from{transform:rotate(-90deg)}to{transform:rotate(0)}}
 body.noflash .intro .cf .mh,body.noflash .intro .cf .hh{animation:none}
+
+/* versus: the animatronic player's panel */
+#vsp{position:fixed;left:12px;bottom:12px;z-index:30;max-width:min(440px,calc(100vw - 24px));padding:10px 12px;background:#0a0710e6;border:1px solid #ffffff44;border-radius:10px;font:13px var(--fnaf);color:#f4efe0;pointer-events:auto}
+#vsp b{display:block;font-size:15px;letter-spacing:.06em}#vsp span{display:block;color:#ffd24a;margin:2px 0}#vsp small{display:block;opacity:.75;margin-bottom:6px}
+#vsp .mv{display:flex;flex-wrap:wrap;gap:5px}#vsp button{padding:7px 10px;background:#ffffff14;border:1px solid #ffffff44;color:#fff;border-radius:6px;font:inherit;cursor:pointer}#vsp button:disabled{opacity:.35;cursor:default}#vsp button.go{background:#e8453c;border-color:#e8453c}#vsp em{opacity:.8}
+#vsp i{display:block;height:3px;margin-top:8px;background:#ffffff22}#vsp i u{display:block;height:100%;background:#ffd24a;transition:width .15s linear}
+body.vs-guest #camList,body.vs-guest #bWind,body.vs-guest #pings{display:none!important}

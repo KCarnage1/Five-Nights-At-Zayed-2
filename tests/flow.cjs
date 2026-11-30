@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
   const t0 = await p.evaluate(() => FNAZ2.G.S.t); await p.waitForTimeout(800); const t1 = await p.evaluate(() => FNAZ2.G.S.t);
   await p.click('#pr'); await p.waitForTimeout(500);
   // win by jumping the clock
-  await p.evaluate(() => { FNAZ2.G.S.t = 479.9; }); await p.waitForTimeout(800); await p.screenshot({ path: out + '-7win.png' });
+  await p.evaluate(() => { FNAZ2.G.S.t = 479.9; }); await p.waitForTimeout(6500); // the 5 AM to 6 AM roll plays first await p.screenshot({ path: out + '-7win.png' });
   const st = JSON.stringify(await p.evaluate(() => ({ beaten: FNAZ2.stats.beaten, wins: FNAZ2.stats.wins })));
   console.log('paused clock frozen:', t0 === t1, st);
   await p.click('#tt'); await p.waitForTimeout(400); await p.click('#mCustom'); await p.waitForTimeout(300); console.log('custom night is gated:', /coming soon/.test(await p.textContent('#toast')));
