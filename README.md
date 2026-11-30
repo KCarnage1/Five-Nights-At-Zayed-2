@@ -27,6 +27,8 @@ Keys can be changed in Settings, Controls. A gamepad works too (A flashlight, B 
 
 ## Play with a friend
 
+Two modes. **Co-op:** one player is the Guard and the other runs the cameras and the music box. **Versus:** one player is the Guard (flashlight, mask, vent seals and the cameras) and the other plays an animatronic, moving room by room and going for the office. The host picks the mode in the lobby.
+
 Online co-op runs peer to peer. One player hosts and is the **Guard** (flashlight and mask). The other joins with the room code or an invite link and is the **Operator** (cameras and music box). Two players per room.
 
 ## Install the desktop app

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.0
+- Versus: a new online mode. One player is the night guard (flashlight, mask, vent seals and the cameras) and the other plays an animatronic. The host chooses Versus in the lobby, the guest picks one of ten animatronics, then moves it from room to room (with a short wait between moves) and goes for the office from the hallway or a vent. A sealed vent or the flashlight pushes you back, and the mask sends you away. If the guard is caught, the animatronic wins; if the night ends first, the guard wins.
+- Joining a room is more patient on slow connections, and a quiet connection is given longer before it is called lost.
+- Camera buttons are big enough to tap on phones again.
+
 ## 0.10.3
 - A Five Nights loading screen (black, monospace, a thin bar and a blinking cursor), a GAME OVER screen with static and a text menu, and an analog clock whose hands turn to midnight on the night card.
 - The animatronics twitch now and then: a short, sharp jerk of the head and arms.
