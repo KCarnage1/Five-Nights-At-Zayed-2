@@ -126,6 +126,12 @@ function tornHead(head, who, bone, dark) {
 }
 
 /* Procedural motion: idle sway, a chewing jaw, and the scare shake. */
+/* the classic twitch: every few seconds a short, sharp jerk of the head and arms, then back to still */
+function jerk(b, dt) {
+  if (b.tw === undefined) { b.tw = 0; b.twN = 2 + Math.random() * 5; }
+  b.twN -= dt; if (b.twN <= 0 && b.tw <= 0) { b.tw = 0.1 + Math.random() * 0.12; b.twN = 2.5 + Math.random() * 6; b.twY = (Math.random() - 0.5) * 1.4; b.twX = (Math.random() - 0.5) * 0.5; b.twA = (Math.random() - 0.3) * 1.3; }
+  if (b.tw > 0) { b.tw -= dt; b.head.rotation.y += b.twY; b.head.rotation.x += b.twX; b.armL.rotation.x += b.twA; b.armR.rotation.x -= b.twA * 0.6; if (!b.toy) b.jaw.rotation.x += 0.35; }
+}
 export function animate(b, dt, mode = 'idle', speed = 1) {
   b.t += dt;
   const t = b.t;
@@ -160,4 +166,5 @@ export function animate(b, dt, mode = 'idle', speed = 1) {
     const cyc = t * .13 + b.ph * .1, k = cyc - Math.floor(cyc), w = k < .22 ? Math.sin(k / .22 * Math.PI) : 0; // a wave lasts about 1.7 s every 7.5 s
     if (w > 0) { const arm = Math.floor(cyc) & 1 ? b.armL : b.armR, sg = arm === b.armR ? 1 : -1; arm.rotation.set(0, 0, sg * (.25 + w * 2.35 + Math.sin(t * 11) * .22 * w)); b.head.rotation.z = sg * w * .08; b.jaw.rotation.x = .2 * w; }
   }
+  jerk(b, dt);
 }

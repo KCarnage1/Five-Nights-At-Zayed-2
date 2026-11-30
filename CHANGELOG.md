@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.3
+- A Five Nights loading screen (black, monospace, a thin bar and a blinking cursor), a GAME OVER screen with static and a text menu, and an analog clock whose hands turn to midnight on the night card.
+- The animatronics twitch now and then: a short, sharp jerk of the head and arms.
+
 ## 0.10.2
 - A more Five Nights look: a dark text menu with a >> marker, a monospace title and clock, an occasional static glitch on the title, a "12:00 AM" card at the start of every night, and the clock rolling from 5 AM to 6 AM when you win.
 - Anything standing in the dark hallway or vents shows as a pair of glowing eyes until you light it with the flashlight.
