@@ -49,7 +49,7 @@ export function createNet() {
     N.role = 'guest'; N.code = code; setState('joining');
     const p = N.peer = new Peer(peerOptions());
     let done = false; const fail = (m) => { if (done) return; done = true; setState('error', m); reject(new Error(m)); };
-    const to = setTimeout(() => fail('Could not reach that room. Check the code and that your partner is waiting.'), 15000);
+    const to = setTimeout(() => fail('Could not reach that room. Check the code and that your partner is waiting.'), 30000); // slow phones need time: the host's hello can take a while
     p.on('open', () => {
       const c = p.connect('fnaz2-' + code, { reliable: true, serialization: 'json' });
       c.on('data', (m) => { if (!m) return; if (m.t === 'full') { fail('That room is already full.'); c.close(); } else if (m.t === 'hello' && !done) { done = true; clearTimeout(to); resolve(code); } });
