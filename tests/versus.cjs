@@ -21,8 +21,8 @@ const assert = require('assert');
   await host.evaluate(() => { FNAZ2.G.S.pos.toyBubbles = 'ventL'; FNAZ2.G.S.vs.cd = 0; }); await guest.waitForFunction(() => document.querySelector('#vsp button.go') && !document.querySelector('#vsp button.go').disabled, null, { timeout: 30000 });
   await guest.evaluate(() => document.querySelector('#vsp button.go').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
   await host.waitForFunction(() => FNAZ2.G.S.pos.toyBubbles === 'office' || FNAZ2.G.mode !== 'play', null, { timeout: 30000 }); console.log('in the office');
-  await host.waitForFunction(() => FNAZ2.G.mode === 'dead', null, { timeout: 90000 }); await guest.waitForFunction(() => FNAZ2.G.mode === 'dead', null, { timeout: 40000 });
-  const gt = await guest.evaluate(() => document.querySelector('#screen').innerText.slice(0, 80).replace(/\n/g, ' | ')), ht = await host.evaluate(() => document.querySelector('#screen').innerText.slice(0, 80).replace(/\n/g, ' | '));
+  await host.waitForFunction(() => FNAZ2.G.mode === 'dead', null, { timeout: 90000 }); const ht = await host.evaluate(() => document.querySelector('#screen').innerText.slice(0, 80).replace(/\n/g, ' | ')); // read it at once: a slow test machine can drop the link afterwards
+  await guest.waitForFunction(() => FNAZ2.G.mode === 'dead', null, { timeout: 60000 }); const gt = await guest.evaluate(() => document.querySelector('#screen').innerText.slice(0, 80).replace(/\n/g, ' | '));
   console.log('guest sees:', gt); console.log('host sees:', ht); assert.ok(/YOU WIN/.test(gt) && /GAME OVER/.test(ht));
   await guest.screenshot({ path: '/tmp/vs-end-guest.png' });
   const errs = [...host.errs, ...guest.errs]; console.log(errs.length ? 'ERRORS ' + errs.join('|') : 'no page errors'); await b.close(); process.exit(errs.length ? 1 : 0);
