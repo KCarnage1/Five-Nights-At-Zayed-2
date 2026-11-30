@@ -33,7 +33,7 @@ export function createNet() {
     });
     conn.on('close', () => { if (N.state === 'connected') setState('lost', 'Your partner disconnected.'); });
     conn.on('error', (e) => { if (N.state === 'connected') setState('lost', 'Connection error.'); else setState('error', String(e && e.message || e)); });
-    const go = () => { setState('connected'); N.send('hello', { v: PROTO, name: cfg.name || '' }); N.timers.push(setInterval(() => { N.send('ping', Date.now()); if (Date.now() - N.lastRx > 9000 && N.state === 'connected') setState('lost', 'Lost contact with your partner.'); }, 2000)); };
+    const go = () => { setState('connected'); N.send('hello', { v: PROTO, name: cfg.name || '' }); N.timers.push(setInterval(() => { N.send('ping', Date.now()); if (Date.now() - N.lastRx > 15000 && N.state === 'connected') setState('lost', 'Lost contact with your partner.'); }, 2000)); };
     if (conn.open) go(); else conn.on('open', go);
   }
   N.host = (tries = 0) => new Promise((resolve, reject) => {
