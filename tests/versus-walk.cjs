@@ -1,0 +1,24 @@
+const { chromium } = require('playwright');
+const assert = require('assert');
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const mk = async (name) => { const ctx = await b.newContext({ viewport: { width: 900, height: 520 } }); const p = await ctx.newPage(); p.errs = []; p.on('pageerror', (e) => p.errs.push(name + ' ' + e.message)); await p.goto((process.env.BASE || 'http://localhost:8766') + '/index.html?peer=localhost:9000'); await p.waitForSelector('#ldGo:not([hidden])', { timeout: 60000 }); await p.click('#ldGo'); await p.waitForTimeout(700); return p; };
+  const host = await mk('host'), guest = await mk('guest'); globalThis.__dump = async () => { for (const [n, p] of [['host', host], ['guest', guest]]) { try { console.log(n, 'screen:', await p.evaluate(() => (document.querySelector('#screen').innerText || '').slice(0, 140).replace(/\n/g, ' | ')), '| net:', await p.evaluate(() => JSON.stringify({ st: FNAZ2.G.net.state, role: FNAZ2.G.net.role }))); } catch (e) { console.log(n, 'dump failed'); } } };
+  await host.click('#mCoop'); await host.click('#chost'); await host.waitForSelector('.code', { timeout: 60000 });
+  const code = (await host.textContent('.code')).trim();
+  await guest.click('#mCoop'); await guest.click('#cjoin'); await guest.fill('#cc', code); await guest.click('#cj');
+  await host.waitForFunction(() => document.querySelector('#cstat') && /Partner connected/.test(document.querySelector('#cstat').textContent), null, { timeout: 60000 });
+  await host.selectOption('#cm', 'versus'); await guest.waitForFunction(() => { const e = document.querySelector('#vsPick'); return e && !e.hidden; }, null, { timeout: 40000 });
+  await guest.selectOption('#vsSel', 'toyZayed'); await guest.waitForTimeout(800);
+  await host.click('#cgo'); await guest.waitForSelector('#vsp', { timeout: 60000 });
+  await host.waitForFunction(() => FNAZ2.G.S.vs.walk === true, null, { timeout: 30000 }); console.log('walking mode is on at the host');
+  const hp = async () => host.evaluate(() => ({ room: FNAZ2.G.S.pos.toyZayed, x: +FNAZ2.G.S.vs.x.toFixed(1), z: +FNAZ2.G.S.vs.z.toFixed(1) }));
+  console.log('start', JSON.stringify(await hp())); await guest.screenshot({ path: '/tmp/vsw-start.png' });
+  await guest.keyboard.down('w');
+  await host.waitForFunction(() => FNAZ2.G.S.pos.toyZayed === 'hall', null, { timeout: 120000 }); console.log('into the hallway', JSON.stringify(await hp())); await guest.screenshot({ path: '/tmp/vsw-hall.png' });
+  await host.waitForFunction(() => FNAZ2.G.S.pos.toyZayed === 'office' || FNAZ2.G.mode !== 'play', null, { timeout: 120000 }); await guest.keyboard.up('w'); console.log('in the office', JSON.stringify(await hp()));
+  await host.waitForFunction(() => FNAZ2.G.mode === 'dead', null, { timeout: 120000 }); const ht = await host.evaluate(() => document.querySelector('#screen').innerText.slice(0, 80).replace(/\n/g, ' | '));
+  await guest.waitForFunction(() => FNAZ2.G.mode === 'dead', null, { timeout: 90000 }); const gt = await guest.evaluate(() => document.querySelector('#screen').innerText.slice(0, 80).replace(/\n/g, ' | '));
+  console.log('guest sees:', gt); console.log('host sees:', ht); assert.ok(/GAME OVER/.test(ht)); assert.ok(/YOU WIN/.test(gt) || /disconnected/.test(gt));
+  const errs = [...host.errs, ...guest.errs]; console.log(errs.length ? 'ERRORS ' + errs.join('|') : 'no page errors'); await b.close(); process.exit(errs.length ? 1 : 0);
+})().catch(async (e) => { console.error('FAILED', e.message); if (globalThis.__dump) await globalThis.__dump(); process.exit(1); });

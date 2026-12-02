@@ -24,6 +24,8 @@ import { startPresence } from './presence.js';
 import { playCartridge } from './minigame.js';
 import { startRemote } from './remote.js';
 import { loadVoices, voice } from './voices.js';
+import { hostWalk } from './vswalk.js';
+import { roomAt } from './walk.js';
 import { initAdmin } from './adminui.js';
 import { ic } from './icons.js';
 import * as Lore from './lore.js';
@@ -74,7 +76,7 @@ const _eh = new THREE.Vector3(), _ed = new THREE.Vector3();
 function makeEyes() { const m = new THREE.MeshBasicMaterial({ color: 0xf4f0d8 }), g = new THREE.SphereGeometry(0.075, 8, 6); for (const w of WHO) { const o = new THREE.Group(); for (const x of [-1, 1]) { const e = new THREE.Mesh(g, m); e.position.x = x * 0.1; o.add(e); } o.visible = false; scene.add(o); eyes[w] = o; } }
 function updateEyes(now) {
   const S = G.S, live = G.mode === 'play' && S && !G.cam && !G.scareWho;
-  for (const w of WHO) { const o = eyes[w]; if (!o) continue; const at = live ? S.pos[w] : '', dark = (at === 'hall' || at === 'ventL' || at === 'ventR') && S.aimedAt !== at && w !== 'ibrahim' && (CAST[w].kind !== 'runner' || true);
+  for (const w of WHO) { const o = eyes[w]; if (!o) continue; const at = live ? S.pos[w] : '', dark = (at === 'hall' || at === 'ventL' || at === 'ventR') && S.aimedAt !== at && w !== 'ibrahim' && !(G.guest && S.vs && S.vs.walk && w === S.vs.who) && (CAST[w].kind !== 'runner' || true);
     o.visible = !!dark && (Math.sin(now / 90 + WHO.indexOf(w) * 3) > -0.92); if (!dark) continue; // a rare blink
     const b = bots[w]; b.root.updateMatrixWorld(true); b.head.getWorldPosition(_eh); o.position.copy(_eh); o.position.y += 0.28 * b.root.scale.y; _ed.set(player.position.x - _eh.x, 0, player.position.z - _eh.z).normalize(); o.rotation.y = Math.atan2(_ed.x, _ed.z); o.position.x += _ed.x * 0.22; o.position.z += _ed.z * 0.22; }
 }
@@ -400,12 +402,20 @@ function visNode(node, hallLit, vL, vR) {
   if (G.cam) { if (G.cam === 'stage') return node === 'stage'; if (G.cam === 'main') return node === 'main' || node === 'ceiling'; return room === CAMS[G.cam].room; }
   return node === 'office' || (node === 'hall' && hallLit) || (node === 'ventL' && vL) || (node === 'ventR' && vR);
 }
+function walkBody(b, S, dt, w, hallLit, vL, vR) { // the animatronic a person is walking: exactly where they are, facing where they look
+  const v = S.vs, node = S.pos[w], low = node === 'ventL' || node === 'ventR' || CAST[w].kind === 'crawler';
+  b.cx = v.x; b.cy = 0; b.cz = v.z; b.cs = 1; b.tk = 1; b.pn = b.fn = node; b.tx = v.x; b.ty = 0; b.tz = v.z; b.ts = 1; b.yw = v.yaw + Math.PI; b.rx = 0;
+  b.root.position.set(v.x, 0, v.z); b.root.scale.setScalar(1); b.root.rotation.set(0, b.yw, 0);
+  animate(b, dt > 0 ? dt : 0, v.moving ? (low ? 'creep' : v.sprint ? 'run' : 'walk') : (low ? 'creep' : 'idle'), v.moving ? 1 : 0);
+  b.root.visible = !G.scareWho && (visNode(node, hallLit, vL, vR) || node === 'office');
+}
 function placeAll(dt) { // dt omitted = put everyone exactly on their spot (no travel)
   const S = G.S; if (!S) return;
   const snap = !(dt > 0) || S !== placedS || placedMode !== G.mode; placedS = S; placedMode = G.mode;
   const hallLit = S.aimedAt === 'hall', vL = S.aimedAt === 'ventL', vR = S.aimedAt === 'ventR', kd = snap ? 1 : 1 - Math.exp(-dt * 9), kr = snap ? 1 : 1 - Math.exp(-dt * 8);
   for (const w of WHO) {
     const b = bots[w], node = S.pos[w];
+    if (S.vs && S.vs.walk && w === S.vs.who) { walkBody(b, S, dt, w, hallLit, vL, vR); continue; }
     if (w === 'ibrahim' && S.boxOut <= 0) { b.root.visible = false; b.pn = undefined; continue; }
     const [x, y, z, s] = w === 'ibrahim' && node === 'prize' ? [-12, 1.5, -20, 1] : spot(w, node);
     if (snap || b.pn === undefined) { b.cx = x; b.cy = y; b.cz = z; b.cs = s; b.tk = 1; b.pn = b.fn = node; b.tx = x; b.ty = y; b.tz = z; b.ts = s; b.yw = NaN; }
@@ -536,7 +546,7 @@ function frame(now) {
     const S = G.S; stats.seconds += dt; G.yaw += (G.yawT - G.yaw) * Math.min(1, dt * 6);
     const aim = G.yaw < -0.9 ? 'ventL' : G.yaw > 0.9 ? 'ventR' : 'hall';
     let fx = [];
-    if (!G.guest) { const rc = G.coop ? G.coop.remote : null; const sealReq = G.sealReq; G.sealReq = null; fx = step(S, dt * G.speed, { seal: sealReq, mask: G.mask, flash: G.light && !G.cam, aim, cam: rc && !G.coop.versus ? rc.cam : G.cam, wind: rc && !G.coop.versus ? rc.wind : G.wind, coop: !!G.coop && !G.coop.versus, vsMove: G.coop && G.coop.versus ? (() => { const v = G.coop.vsMove; G.coop.vsMove = null; return v; })() : undefined }); if (G.coop) coop.hostTick(dt, fx); } else coop.guestTick(dt);
+    if (!G.guest) { const rc = G.coop ? G.coop.remote : null; const sealReq = G.sealReq; G.sealReq = null; fx = step(S, dt * G.speed, { seal: sealReq, mask: G.mask, flash: G.light && !G.cam, aim, cam: rc && !G.coop.versus ? rc.cam : G.cam, wind: rc && !G.coop.versus ? rc.wind : G.wind, coop: !!G.coop && !G.coop.versus, vsMove: G.coop && G.coop.versus ? (() => { const v = G.coop.vsMove; G.coop.vsMove = null; return v; })() : undefined }); if (G.coop && G.coop.versus) hostWalk(G, dt, fx, (n) => { if (n === 'hall' || n === 'ventL' || n === 'ventR' || n === 'office') Snd.step(pan(n)); }); if (G.coop) coop.hostTick(dt, fx); } else coop.guestTick(dt);
     if (admin) admin.frame();
     apply(fx); Snd.box(S.box, dt); Snd.hum(0.04 + (G.cam ? 0.02 : 0)); Snd.frame(dt, !!(G.light && !G.cam), S.battery, G.mask, S.pos);
     if (G.mask) { G.breathT -= dt; if (G.breathT <= 0) { Snd.breath(); G.breathT = 1.4; } }
@@ -558,6 +568,7 @@ function frame(now) {
   } 
   if (live && !G.scareWho) placeAll(dt); else if (!live) placedS = null;
   updateEyes(now);
+  if (G.guest && G.coop && G.coop.walk && G.S && G.S.vs && live) { const v = G.S.vs; for (const w of WHO) { const b = bots[w]; b.root.visible = w !== v.who && !G.scareWho && !(w === 'ibrahim' && G.S.boxOut <= 0) && Math.hypot(b.root.position.x - v.x, b.root.position.z - v.z) < 12; } }
   { const sh = map.shutters; if (sh) for (const v of ['ventL', 'ventR']) { const o = sh[v]; if (!o) continue; const want = live && G.S && G.S.seal[v] > 0 ? 1 : 0; o.k += (want - o.k) * Math.min(1, dt * 10); const k = Math.max(0.05, o.k); o.plate.scale.y = k; o.plate.position.y = 1.15 - 0.55 * k; const sealed = o.k > 0.5; o.lamp.material.color.setHex(sealed ? 0xff2020 : 0x00ff55); o.lamp.material.emissive.setHex(sealed ? 0xff2020 : 0x00ff55); o.glow.color.setHex(sealed ? 0xff2020 : 0x00ff55); } }
   { const gb = bots.golden; if (gb) { const here = live && !G.scareWho && G.S && G.S.gold && G.S.gold.state === 'here' && !G.cam; gb.root.visible = here || G.scareWho === 'golden'; if (here) { G.goldT = (G.goldT || 0) + dt; gb.root.scale.setScalar(1.1); gb.root.position.set(Math.sin(G.goldT * 40) * 0.015, 0, -3.4 + Math.min(1.2, G.goldT * 0.4)); gb.root.lookAt(0, 0, 0); animate(gb, dt, 'idle'); } } }
   document.body.classList.toggle('cam-on', !!(G.cam && G.mode === 'play'));
@@ -569,7 +580,11 @@ function frame(now) {
   }
   beam.set(false, now); camLight.color.setHex(0xe8f0ff); hemi.intensity = 0.16; G.shake = Math.max(0, G.shake - dt); const shake = cfg.shake ? G.shake * 0.03 : 0;
   for (const id in map.lights) map.lights[id].intensity = 0;
-  if (G.cam && G.mode === 'play') {
+  if (G.guest && G.coop && G.coop.walk && G.mode === 'play' && G.S && G.S.vs && !G.scareWho) { // you are the animatronic: first person, a dim light of your own
+    const v = G.S.vs, rm = roomAt(v.x, v.z) || 'main', low = rm.startsWith('vent');
+    player.position.set(v.x + (v.moving ? Math.sin(now / 90) * 0.012 : 0), low ? 0.6 : 1.5 + (v.moving ? Math.abs(Math.sin(now / 160)) * 0.04 : 0), v.z); player.rotation.set(G.vp || 0, G.vy || 0, 0, 'YXZ');
+    if (map.lights[rm]) map.lights[rm].intensity = low ? 4 : 14; camLight.position.set(v.x, low ? 0.8 : 2.4, v.z); camLight.intensity = 2.5; officeLight.intensity = 0; flash.intensity = 0; draw(player);
+  } else if (G.cam && G.mode === 'play') {
     const c = CAMS[G.cam]; camV.position.set(...c.pos); camV.lookAt(...c.look); camV.position.x += Math.sin(now / 900) * 0.04;
     map.lights[c.room].intensity = c.room.startsWith('vent') ? 4 : 16; camLight.position.set(...c.pos); camLight.intensity = c.room.startsWith('vent') ? 1.5 : 5;
     officeLight.intensity = 0; flash.intensity = 0; draw(camV);
@@ -584,6 +599,8 @@ function frame(now) {
     player.position.set(Math.sin(now / 1500) * 0.01 + (Math.random() - .5) * shake, 1.35, 0.6); draw(player);
   }
 }
+canvas.addEventListener('click', () => { if (G.guest && G.coop && G.coop.walk && G.mode === 'play' && !document.pointerLockElement && canvas.requestPointerLock) canvas.requestPointerLock(); });
+addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas && G.guest && G.coop && G.coop.walk) { const k = 0.0022 * cfg.sens / 100; G.vy -= e.movementX * k; G.vp = Math.max(-1.2, Math.min(1.2, (G.vp || 0) - e.movementY * k * (cfg.invert ? -1 : 1))); } });
 addEventListener('visibilitychange', () => { if (document.hidden && cfg.autopause && G.mode === 'play' && !G.coop) pause(true); });
 addEventListener('blur', () => { if (G.mode === 'play' && !cfg.toggleLight) G.light = false; if (G.mode === 'play' && !cfg.toggleMask) G.mask = false; G.wind = false; G.keys = {}; if (cfg.autopause && G.mode === 'play' && !G.scareWho && !G.coop) pause(true); });
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); toast('Graphics context lost. Reload the page.'); });

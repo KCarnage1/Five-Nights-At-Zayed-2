@@ -2,6 +2,8 @@
  * the cameras and wind the music box, and they see what the cameras see. Snapshots go to the guest 10 times a second. */
 import { createNet, cleanCode, PROTO } from './net.js';
 import { nexts, CAST } from './ai.js';
+import { vsInit, guestWalk } from './vswalk.js';
+import { roomAt } from './walk.js';
 /* Versus: the host is still the Guard; the guest plays one animatronic and moves it room by room, with a wait between moves. */
 const VS_WHO = ['toyZayed', 'toyBubbles', 'toyTaffy', 'toySherbet', 'wZayed', 'wBubbles', 'wTaffy', 'wSherbet', 'gelly', 'bidoof'];
 const PLACE_NAME = { office: 'The office', ceiling: 'The ceiling', hall: 'The hallway', ventL: 'Left vent', ventR: 'Right vent' };
@@ -62,10 +64,12 @@ export function initCoop(ctx) {
 
   /* ---- starting and syncing a night ---- */
   function begin(night, seed, role, mode = 'coop', who = 'toyBubbles') {
-    const versus = mode === 'versus' && VS_WHO.includes(who); started = true; G.coop = { role, versus, who, vsMove: null, remote: { cam: null, wind: false }, partnerCam: null }; G.guest = role === 'guest'; vsOff();
+    const versus = mode === 'versus' && VS_WHO.includes(who); started = true; G.coop = { role, versus, who, vsMove: null, vsReq: null, walk: false, remote: { cam: null, wind: false }, partnerCam: null }; G.guest = role === 'guest'; vsOff();
     document.body.classList.toggle('coop-guest', G.guest); document.body.classList.toggle('coop-host', !G.guest);
     ctx.startNight(night, { seed, coop: role, label: (versus ? 'Versus' : 'Co-op') + ' · Night ' + night, vs: versus ? who : undefined, levels: versus ? { [who]: 5 } : undefined });
-    if (G.guest) { G.cam = versus ? (ctx.CAMS[CAST[who].home] ? CAST[who].home : 'stage') : (G.camLast || 'stage'); $('#camUI').hidden = false; ctx.selectCam(G.cam); if (versus) { document.body.classList.add('vs-guest'); vsTimer = setInterval(vsPanel, 150); } }
+    if (versus && G.S) vsInit(G.S, G);
+    if (G.guest && versus && !matchMedia('(pointer:coarse)').matches) { G.coop.walk = true; G.S.vs.walk = true; G.cam = null; $('#camUI').hidden = true; document.body.classList.add('vs-guest'); vsTimer = setInterval(vsPanel, 150); net.send('wm', { walk: true }); }
+    else if (G.guest) { G.cam = versus ? (ctx.CAMS[CAST[who].home] ? CAST[who].home : 'stage') : (G.camLast || 'stage'); $('#camUI').hidden = false; ctx.selectCam(G.cam); if (versus) { document.body.classList.add('vs-guest'); vsTimer = setInterval(vsPanel, 150); } }
     setPanels();
   }
   function setPanels() {
@@ -78,7 +82,9 @@ export function initCoop(ctx) {
   net.on('start', (d) => { if (net.role !== 'guest' || !d) return; begin(+d.night || 1, +d.seed || 1, 'guest', d.mode === 'versus' ? 'versus' : 'coop', VS_WHO.includes(d.who) ? d.who : 'toyBubbles'); });
   net.on('mode', (d) => { if (net.role === 'guest' && d) { lobbyMode = d.mode === 'versus' ? 'versus' : 'coop'; if (modeHook) modeHook(); } });
   net.on('pick', (d) => { if (net.role === 'host' && d && VS_WHO.includes(d.who)) { vsPick = d.who; net.send('mode', { mode: lobbyMode }); } }); // the guest's pick doubles as "I am ready": answer with the mode, in case the first one arrived before the guest was listening
-  net.on('mv', (d) => { if (G.coop && !G.guest && G.coop.versus && d && typeof d.to === 'string' && PLACES.has(d.to)) G.coop.vsMove = d.to; }); // step() checks that the move is possible
+  net.on('mv', (d) => { if (G.coop && !G.guest && G.coop.versus && !G.coop.walk && d && typeof d.to === 'string' && PLACES.has(d.to)) G.coop.vsMove = d.to; });
+  net.on('wm', (d) => { if (G.coop && !G.guest && G.coop.versus && d && G.S && G.S.vs) { G.coop.walk = !!d.walk; G.S.vs.walk = !!d.walk; G.coop.vsReq = null; G.coop.vsMove = null; if (d.walk) vsInit(G.S, G), G.S.vs.walk = true; } });
+  net.on('wp', (d) => { if (G.coop && !G.guest && G.coop.walk && d && Number.isFinite(d.x) && Number.isFinite(d.z) && Number.isFinite(d.yaw) && Math.abs(d.x) < 40 && Math.abs(d.z) < 60) G.coop.vsReq = { x: d.x, z: d.z, yaw: d.yaw, sprint: !!d.sprint }; }); // step() checks that the move is possible
   net.on('hello', (d) => { if (d && d.v !== undefined && d.v !== PROTO) toast('Your partner has a different game version. Update both.'); });
   net.on('chat', (id) => { if (PINGS[id]) { ctx.say((G.guest ? 'Guard' : 'Operator') + ': ' + PINGS[id], 2600); Snd.chime(); } });
   net.on('inp', (d) => { if (!G.coop || G.guest || !d) return; G.coop.remote.cam = d.cam && ctx.CAMS[d.cam] ? d.cam : null; G.coop.remote.wind = !!d.wind; G.coop.partnerCam = G.coop.remote.cam; });
@@ -88,6 +94,7 @@ export function initCoop(ctx) {
     const s = d.s || {}, S = G.S;
     for (const k of NUM) { const v = num(s[k]); if (v !== null) S[k] = v; }
     if (Array.isArray(s.seal)) { S.seal.ventL = s.seal[0] ? 5 : 0; S.seal.ventR = s.seal[1] ? 5 : 0; } if (S.vs && num(s.vcd) !== null) S.vs.cd = s.vcd;
+    if (Array.isArray(s.vw) && S.vs && s.vw.length === 5 && s.vw.every((n) => Number.isFinite(n))) { S.vs.hx = s.vw[0]; S.vs.hz = s.vw[1]; S.vs.stam = s.vw[3]; S.vs.stun = s.vw[4]; if (S.vs.hz !== undefined && !G.coop.walk) { S.vs.x = s.vw[0]; S.vs.z = s.vw[1]; } }
     if (typeof s.flashOn === 'boolean') S.flashOn = s.flashOn; if (typeof s.won === 'boolean') S.won = s.won;
     S.aimedAt = typeof s.aimedAt === 'string' && PLACES.has(s.aimedAt) ? s.aimedAt : null; S.dead = typeof s.dead === 'string' && ctx.NAMES[s.dead] ? s.dead : null;
     if (s.pos && typeof s.pos === 'object') for (const w of Object.keys(ctx.NAMES)) if (typeof s.pos[w] === 'string' && PLACES.has(s.pos[w])) S.pos[w] = s.pos[w];
@@ -107,15 +114,25 @@ export function initCoop(ctx) {
   function hostTick(dt, fx) {
     if (!G.coop || G.guest) return; pendingFx.push(...fx); acc += dt;
     const p = $('#partner'); if (p) p.textContent = G.coop.versus ? 'Animatronic: ' + ctx.NAMES[G.coop.who] + ' · ' + (ctx.CAMS[G.S.pos[G.coop.who]] ? ctx.CAMS[G.S.pos[G.coop.who]].name : G.S.pos[G.coop.who]) : G.coop.partnerCam ? 'Operator watching: ' + ctx.CAMS[G.coop.partnerCam].name : 'Operator: cameras down';
-    if (acc >= 0.1) { acc = 0; const S = G.S; net.send('snap', { s: { t: S.t, hour: S.hour, pos: S.pos, box: S.box, boxOut: S.boxOut, battery: S.battery, flashOn: S.flashOn, flashDead: S.flashDead, mask: S.mask, aimedAt: S.aimedAt, dead: S.dead, won: S.won, seal: [S.seal.ventL > 0 ? 1 : 0, S.seal.ventR > 0 ? 1 : 0], vcd: S.vs ? S.vs.cd : 0 }, from: G.from, fx: pendingFx }); pendingFx = []; }
+    if (acc >= 0.1) { acc = 0; const S = G.S; net.send('snap', { s: { t: S.t, hour: S.hour, pos: S.pos, box: S.box, boxOut: S.boxOut, battery: S.battery, flashOn: S.flashOn, flashDead: S.flashDead, mask: S.mask, aimedAt: S.aimedAt, dead: S.dead, won: S.won, seal: [S.seal.ventL > 0 ? 1 : 0, S.seal.ventR > 0 ? 1 : 0], vcd: S.vs ? S.vs.cd : 0, vw: S.vs && S.vs.walk ? [+S.vs.x.toFixed(2), +S.vs.z.toFixed(2), +S.vs.yaw.toFixed(2), +S.vs.stam.toFixed(2), +S.vs.stun.toFixed(2)] : 0 }, from: G.from, fx: pendingFx }); pendingFx = []; }
   }
   function guestTick(dt) {
-    if (!G.guest) return; inpT += dt; const cur = JSON.stringify({ cam: G.cam, wind: !!G.wind });
+    if (!G.guest) return; if (G.coop && G.coop.versus && G.coop.walk) { guestWalk(G, dt, (m) => net.send('wp', m)); return; } inpT += dt; const cur = JSON.stringify({ cam: G.cam, wind: !!G.wind });
     if (cur !== lastInp || inpT > 0.4) { lastInp = cur; inpT = 0; net.send('inp', { cam: G.cam, wind: !!G.wind }); }
   }
+  /* walking mode: a small status box. The 3D view and the controls are the game's own (main.js) */
+  function walkPanel(S, w, at) {
+    let p = $('#vsp'); if (!p) { p = document.createElement('div'); p.id = 'vsp'; document.body.appendChild(p); p.addEventListener('pointerdown', (e) => { const b = e.target.closest('button[data-sw]'); if (b) { e.stopPropagation(); setWalk(false); } }); }
+    const v = S.vs, nm = (n) => (ctx.CAMS[n] && ctx.CAMS[n].name) || PLACE_NAME[n] || n, aim = S.aimedAt === 'hall' ? 'the hall' : S.aimedAt === 'ventL' ? 'the left vent' : S.aimedAt === 'ventR' ? 'the right vent' : '';
+    const guard = [S.mask > 0.75 ? 'MASK ON' : 'no mask', S.flashOn ? 'light on' + (aim ? ' toward ' + aim : '') : 'light off', S.seal.ventL > 0 ? 'left vent SEALED' : '', S.seal.ventR > 0 ? 'right vent SEALED' : ''].filter(Boolean).join(' · ');
+    const room = nm(roomAt(v.x, v.z) || at), route = def => (def.entry.includes('hall') ? 'the hallway' : def.entry.map((n) => nm(n)).join(' or ')), way = CAST[w].entry.length ? route(CAST[w]) : '';
+    p.innerHTML = `<b>You are ${esc(ctx.NAMES[w])}</b><span>${esc(room)}</span><small>Guard: ${esc(guard)}</small><small>Your way into the office: ${esc(way)}. WASD to walk, mouse to look (click the picture first), Shift to sprint. ${v.stun > 0 ? 'DAZZLED by the light!' : ''}</small><i><u style="width:${Math.round(Math.max(0, Math.min(1, v.stam / 2.5)) * 100)}%"></u></i><button class="sm" data-sw="1">Use buttons instead</button>`;
+  }
+  function setWalk(on) { G.coop.walk = on; if (G.S && G.S.vs) { G.S.vs.walk = on; if (on) vsInit(G.S, G), G.S.vs.walk = true; } net.send('wm', { walk: on }); const p = $('#vsp'); if (p) p.remove(); if (on) { G.cam = null; $('#camUI').hidden = true; } else { const w = G.coop.who; G.cam = ctx.CAMS[CAST[w].home] ? CAST[w].home : 'stage'; $('#camUI').hidden = false; ctx.selectCam(G.cam); } }
   /* the animatronic player's controls: where you are, where you can go, and what the guard is doing */
   function vsPanel() {
     const S = G.S; if (!S || !S.vs || !G.guest || !G.coop) return; const w = G.coop.who, at = S.pos[w], def = CAST[w], cd = S.vs.cd;
+    if (G.coop.walk) { walkPanel(S, w, at); return; }
     let p = $('#vsp'); if (!p) { p = document.createElement('div'); p.id = 'vsp'; document.body.appendChild(p); p.addEventListener('pointerdown', (e) => { const b = e.target.closest('button[data-mv]'); if (b && !b.disabled) { e.stopPropagation(); net.send('mv', { to: b.dataset.mv }); Snd.click(); } }); }
     const nm = (n) => (ctx.CAMS[n] && ctx.CAMS[n].name) || PLACE_NAME[n] || n, aim = S.aimedAt === 'hall' ? 'the hall' : S.aimedAt === 'ventL' ? 'the left vent' : S.aimedAt === 'ventR' ? 'the right vent' : '';
     const guard = [S.mask > 0.75 ? 'MASK ON' : 'no mask', S.flashOn ? 'light on' + (aim ? ' toward ' + aim : '') : 'light off', S.seal.ventL > 0 ? 'left vent SEALED' : '', S.seal.ventR > 0 ? 'right vent SEALED' : ''].filter(Boolean).join(' · ');

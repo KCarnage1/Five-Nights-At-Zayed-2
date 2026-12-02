@@ -5,7 +5,7 @@
  "scripts": {
   "build": "esbuild src/main.js --bundle --format=iife --outfile=game.bundle.js --minify --define:APP_VERSION=\\\"$npm_package_version\\\" && esbuild src/debug.js --bundle --format=iife --outfile=debug.bundle.js --minify --define:APP_VERSION=\\\"$npm_package_version\\\"",
   "dev": "esbuild src/main.js --bundle --format=iife --outfile=game.bundle.js --define:APP_VERSION=\\\"$npm_package_version\\\"",
-  "test": "node tests/ai.test.mjs && node tests/remote.mjs",
+  "test": "node tests/ai.test.mjs && node tests/remote.mjs && node tests/walk.test.mjs",
   "peer": "peerjs --port 9000 --path /"
  },
  "devDependencies": {
