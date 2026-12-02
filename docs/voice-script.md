@@ -205,4 +205,4 @@ Voice: an old man, warm and gravelly, the sort of owner who knows every customer
 | Golden Abdulla | phone, promise, stage, final | 4 | 2 to 5 s |
 | Secret lines | unlocked by the case file | 1 per character | 3 to 6 s |
 
-The game currently shows the phone calls as subtitles read by the device's text-to-speech, and the animatronic lines are not in the game yet. Recorded files are not played automatically: send them over and I will add playback (calls timed to the audio, and animatronic lines on the triggers above).
+The Night 1 phone call and the 63 character lines below are recorded and in the game (assets/voice). Nights 2 to 5 phone calls are still read by the device's text-to-speech until they are recorded. The "secret" lines, the Golden Abdulla phone pickup and promise lines, and the final line are recorded but not yet triggered by anything in the game.

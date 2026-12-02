@@ -23,6 +23,7 @@ import { initCoop } from './coop.js';
 import { startPresence } from './presence.js';
 import { playCartridge } from './minigame.js';
 import { startRemote } from './remote.js';
+import { loadVoices, voice } from './voices.js';
 import { initAdmin } from './adminui.js';
 import { ic } from './icons.js';
 import * as Lore from './lore.js';
@@ -435,9 +436,27 @@ let hcLast = ''; if (hc) new MutationObserver(() => { const tx = hc.textContent;
 /* ---- effects -> sound and game feel ---- */
 const camGlitch = () => { const o = $('#staticOv'); if (!G.cam || !cfg.flashing || !o) return; o.classList.remove('gl'); void o.offsetWidth; o.classList.add('gl'); };
 const pan = (n) => (n === 'ventL' || n === 'partyL' || n === 'prize' || n === 'kids' ? -0.8 : n === 'ventR' || n === 'partyR' || n === 'game' ? 0.8 : 0);
+function voiceFx(f) { // what a character says when this happens to it
+  const w = f.who;
+  if (f.type === 'move' && (f.to === 'hall' || f.to === 'ventL' || f.to === 'ventR')) voice(w, 'arrive', { vol: 0.8 });
+  else if (f.type === 'enter') voice(w, 'office', { gap: 0 });
+  else if (f.type === 'leave') voice(w, 'leave', { gap: 0 });
+  else if (f.type === 'pushed') voice(w, w === 'wSherbet' ? 'pushed' : 'leave', { gap: 0 });
+  else if (f.type === 'run') voice(w, 'run', { gap: 0 });
+  else if (f.type === 'kill') voice(w, 'scare', { gap: 0 });
+  else if (f.type === 'boxout') { voice('ibrahim', 'empty', { gap: 0 }); setTimeout(() => voice('ibrahim', 'out', { gap: 0 }), 4500); }
+  else if (f.type === 'golden') voice('golden', 'stage', { gap: 0 });
+}
+let idleAt = 0, lowSaid = false;
+function voiceIdle(now) { // heard through the cameras now and then
+  const S = G.S; if (!S || G.mode !== 'play' || G.paused || !G.cam || now < idleAt) return; idleAt = now + 9000 + Math.random() * 6000;
+  const here = WHO.filter((w) => w !== 'ibrahim' && S.pos[w] === G.cam); if (here.length && Math.random() < 0.6) voice(here[Math.floor(Math.random() * here.length)], 'idle', { vol: 0.5 });
+  if (G.cam === 'prize') voice('ibrahim', S.box > 40 && Math.random() < 0.5 ? 'hum' : 'idle', { vol: 0.45 });
+  if (S.box < 25 && !lowSaid) { lowSaid = true; voice('ibrahim', 'low', { gap: 0, vol: 0.7 }); } else if (S.box > 50) lowSaid = false;
+}
 function apply(fx) {
   for (const f of fx) {
-    captionFx(f);
+    captionFx(f); voiceFx(f);
     if (f.type === 'move') { camGlitch(); Snd.move(f.to, pan(f.to)); if (f.to === 'hall' && !G.cam) say('Something is in the hallway.', 2200); }
     else if (f.type === 'enter') { tutEnter(); G.from[f.who] = f.from; (f.from.startsWith('vent') ? Snd.clang : Snd.step)(pan(f.from)); if (f.who === 'bidoof') Snd.laugh(); buzz(60); say(f.who === 'bidoof' ? 'Bidoof is in the office. The flashlight is dead.' : (NAMES[f.who] || f.who) + ' is in the office! Wear the mask (hold M).', 3000); G.shake = 0.5; }
     else if (f.type === 'golden') { G.goldT = 0; camGlitch(); Snd.laugh(); buzz([80, 40, 80]); say('Golden Abdulla is here. Put the mask on, or turn the light off!', 3400); }
@@ -522,7 +541,7 @@ function frame(now) {
     apply(fx); Snd.box(S.box, dt); Snd.hum(0.04 + (G.cam ? 0.02 : 0)); Snd.frame(dt, !!(G.light && !G.cam), S.battery, G.mask, S.pos);
     if (G.mask) { G.breathT -= dt; if (G.breathT <= 0) { Snd.breath(); G.breathT = 1.4; } }
     $('#maskOv').classList.toggle('on', S.mask > 0.5); $('#bWind').classList.toggle('on', G.wind && !!G.cam);
-    updateHud(); timeBar(S); tutTick(G, dt, tutVisit); if (G.cam) drawMini();
+    voiceIdle(now); updateHud(); timeBar(S); tutTick(G, dt, tutVisit); if (G.cam) drawMini();
   }
   if (G.scareWho && G.mode === 'play') { // the jumpscare: it lunges at your face, thrashes, then the picture cuts to static
     G.scareT += dt; const t = G.scareT, b = bots[G.scareWho], k = Math.min(1, t / 0.12), ease = 1 - (1 - k) * (1 - k) * (1 - k);
@@ -587,7 +606,7 @@ async function boot() {
   renderer.render(scene, player); await nap();
   bar(1, 'Ready.');
   if (!renderer.getContext()) { $('#ldWarn').hidden = false; $('#ldWarn').textContent = 'Your browser could not start 3D graphics.'; return; }
-  Updater.startUpdateChecks();
+  loadVoices(); Updater.startUpdateChecks();
   const go = $('#ldGo'); go.hidden = false; go.focus();
   const start = () => { startAudio(); if (matchMedia('(pointer:coarse)').matches) toggleFull(); $('#loading').classList.add('out'); setTimeout(() => $('#loading').remove(), 700); home(); const jc = new URLSearchParams(location.search).get('join'); if (jc) coop.joinLobby(jc.toUpperCase()); else if (stats.claim !== Online.dayKey()) setTimeout(() => dailyReward(ctx), 900); Updater.whatsNew().then((w) => { if (w) openModal(`<h2>Updated to version ${esc(w.version)}</h2>${w.notes.length ? `<ul class="notes">${w.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : '<p>Thanks for updating.</p>'}<div class="btnrow"><button class="pri" id="mClose">Continue</button></div>`); const c = $('#mClose'); if (c) c.onclick = closeModal; });
   Online.news().then((a) => { if (a) { newsItem = a; if (G.mode === 'title' && !modalOpen()) home(); } }); };

@@ -1,0 +1,207 @@
+{
+ "toyZayed": {
+  "idle": [
+   "toyZayed_idle_1",
+   "toyZayed_idle_2"
+  ],
+  "arrive": [
+   "toyZayed_arrive_1"
+  ],
+  "office": [
+   "toyZayed_office_1"
+  ],
+  "leave": [
+   "toyZayed_leave_1"
+  ],
+  "scare": [
+   "toyZayed_scare_1"
+  ],
+  "secret": [
+   "toyZayed_secret_1"
+  ]
+ },
+ "toyBubbles": {
+  "idle": [
+   "toyBubbles_idle_1",
+   "toyBubbles_idle_2"
+  ],
+  "arrive": [
+   "toyBubbles_arrive_1"
+  ],
+  "office": [
+   "toyBubbles_office_1"
+  ],
+  "leave": [
+   "toyBubbles_leave_1"
+  ],
+  "secret": [
+   "toyBubbles_secret_1"
+  ]
+ },
+ "toyTaffy": {
+  "idle": [
+   "toyTaffy_idle_1",
+   "toyTaffy_idle_2"
+  ],
+  "arrive": [
+   "toyTaffy_arrive_1"
+  ],
+  "office": [
+   "toyTaffy_office_1"
+  ],
+  "leave": [
+   "toyTaffy_leave_1"
+  ],
+  "secret": [
+   "toyTaffy_secret_1"
+  ]
+ },
+ "toySherbet": {
+  "idle": [
+   "toySherbet_idle_1",
+   "toySherbet_idle_2"
+  ],
+  "arrive": [
+   "toySherbet_arrive_1"
+  ],
+  "office": [
+   "toySherbet_office_1"
+  ],
+  "leave": [
+   "toySherbet_leave_1"
+  ],
+  "scare": [
+   "toySherbet_scare_1"
+  ],
+  "secret": [
+   "toySherbet_secret_1"
+  ]
+ },
+ "wZayed": {
+  "idle": [
+   "wZayed_idle_1"
+  ],
+  "arrive": [
+   "wZayed_arrive_1"
+  ],
+  "office": [
+   "wZayed_office_1"
+  ],
+  "leave": [
+   "wZayed_leave_1"
+  ],
+  "scare": [
+   "wZayed_scare_1"
+  ]
+ },
+ "wBubbles": {
+  "idle": [
+   "wBubbles_idle_1"
+  ],
+  "arrive": [
+   "wBubbles_arrive_1"
+  ],
+  "office": [
+   "wBubbles_office_1"
+  ],
+  "leave": [
+   "wBubbles_leave_1"
+  ]
+ },
+ "wTaffy": {
+  "idle": [
+   "wTaffy_idle_1"
+  ],
+  "arrive": [
+   "wTaffy_arrive_1"
+  ],
+  "office": [
+   "wTaffy_office_1"
+  ],
+  "leave": [
+   "wTaffy_leave_1"
+  ]
+ },
+ "wSherbet": {
+  "run": [
+   "wSherbet_run_1"
+  ],
+  "running": [
+   "wSherbet_running_1"
+  ],
+  "pushed": [
+   "wSherbet_pushed_1"
+  ],
+  "scare": [
+   "wSherbet_scare_1"
+  ]
+ },
+ "ibrahim": {
+  "hum": [
+   "ibrahim_hum_1"
+  ],
+  "idle": [
+   "ibrahim_idle_1"
+  ],
+  "low": [
+   "ibrahim_low_1"
+  ],
+  "empty": [
+   "ibrahim_empty_1"
+  ],
+  "out": [
+   "ibrahim_out_1"
+  ],
+  "scare": [
+   "ibrahim_scare_1"
+  ],
+  "secret": [
+   "ibrahim_secret_1"
+  ]
+ },
+ "gelly": {
+  "idle": [
+   "gelly_idle_1"
+  ],
+  "arrive": [
+   "gelly_arrive_1"
+  ],
+  "office": [
+   "gelly_office_1"
+  ],
+  "leave": [
+   "gelly_leave_1"
+  ],
+  "secret": [
+   "gelly_secret_1"
+  ]
+ },
+ "bidoof": {
+  "idle": [
+   "bidoof_idle_1"
+  ],
+  "arrive": [
+   "bidoof_arrive_1"
+  ],
+  "leave": [
+   "bidoof_leave_1"
+  ],
+  "secret": [
+   "bidoof_secret_1"
+  ]
+ },
+ "golden": {
+  "phone": [
+   "golden_phone_1"
+  ],
+  "promise": [
+   "golden_promise_1"
+  ],
+  "stage": [
+   "golden_stage_1"
+  ],
+  "final": [
+   "golden_final_1"
+  ]
+ }
+}
