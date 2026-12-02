@@ -345,3 +345,5 @@ body.noflash .intro .cf .mh,body.noflash .intro .cf .hh{animation:none}
 body.vs-guest #camList,body.vs-guest #bWind,body.vs-guest #pings{display:none!important}
 /* touch screens and short screens: camera buttons must be big enough to tap */
 @media (pointer:coarse),(max-height:520px){#camList{grid-template-columns:repeat(3,46px)!important;top:70px!important;transform:none!important}#camList button{min-height:46px!important;min-width:46px}}
+/* the animatronic player does not take the guard's phone call or watch the guard's meters */
+body.vs-guest #call,body.vs-guest .meters{display:none!important}

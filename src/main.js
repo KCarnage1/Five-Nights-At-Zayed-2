@@ -97,7 +97,7 @@ function startNight(n, opts = {}) {
   stats.plays++; saveStats(); document.body.classList.add('playing');
   $('#screen').hidden = true; $('#hud').hidden = false; $('#hNight').textContent = G.label; $('#scareBar').hidden = true; $('#bPause').hidden = false;
   intro(G.label); if (n <= 6 && !opts.daily) showLoreItems(n); else hideLoreItems();
-  if (n <= 6 && (!opts.label || opts.coop) && !opts.daily) setTimeout(() => { if (G.mode === 'play' && !G.paused && G.S && G.S.night === n && G.S === S0) { Snd.ring(); setTimeout(() => { if (G.mode === 'play' && !G.paused && G.S === S0) Calls.start(n, $('#call')); }, 1800); } }, 2600);
+  if (n <= 6 && (!opts.label || opts.coop) && !opts.daily && !(opts.vs && opts.coop === 'guest')) setTimeout(() => { if (G.mode === 'play' && !G.paused && G.S && G.S.night === n && G.S === S0) { Snd.ring(); setTimeout(() => { if (G.mode === 'play' && !G.paused && G.S === S0) Calls.start(n, $('#call')); }, 1800); } }, 2600);
   else say('Hold F or click for the flashlight. Hold M for the mask. C opens the cameras.', 6000);
 }
 const NIGHT_LINE = { 1: "Qerh Cooperations. The new location. Please do not read the old paperwork.", 2: 'Night two. The vents are older than the building.', 3: 'The line is still open. Keep the music playing.', 4: 'Two more have arrived. One only laughs.', 5: 'Claim Q-0007 has been reopened.', 6: 'Six o\'clock. The police are at the door.' };

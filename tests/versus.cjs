@@ -10,7 +10,7 @@ const assert = require('assert');
   await host.waitForFunction(() => document.querySelector('#cstat') && /Partner connected/.test(document.querySelector('#cstat').textContent), null, { timeout: 60000 });
   await host.selectOption('#cm', 'versus'); await guest.waitForFunction(() => { const e = document.querySelector('#vsPick'); return e && !e.hidden; }, null, { timeout: 40000 }); console.log('guest sees the animatronic picker');
   await guest.selectOption('#vsSel', 'toyBubbles'); await guest.waitForTimeout(800);
-  await host.click('#cgo'); await guest.waitForSelector('#vsp', { timeout: 40000 });
+  await host.click('#cgo'); await guest.waitForSelector('#vsp', { timeout: 40000 }); await guest.evaluate(() => document.querySelector('#vsp button[data-sw]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await guest.waitForSelector('#vsp button[data-mv]', { timeout: 20000 }); // this test drives the button mode; the walking mode has its own test
   const st = async (p) => p.evaluate(() => ({ mode: FNAZ2.G.mode, who: FNAZ2.G.coop && FNAZ2.G.coop.who, versus: !!(FNAZ2.G.coop && FNAZ2.G.coop.versus), pos: FNAZ2.G.S && FNAZ2.G.S.pos.toyBubbles }));
   console.log('host', JSON.stringify(await st(host)), 'guest', JSON.stringify(await st(guest))); assert.ok((await st(host)).versus && (await st(guest)).versus && (await st(host)).who === 'toyBubbles');
   // a move from the panel reaches the host
