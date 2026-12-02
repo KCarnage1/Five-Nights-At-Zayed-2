@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.0
+- Versus: you now play the animatronic yourself. On a computer you walk it in first person through the real rooms and doorways: WASD to walk, the mouse to look (click the picture first), Shift to sprint. The host checks every step, so nobody can go through walls or the wrong door.
+- Balance: each character has its own speed (the Falcon is fastest) and its own way into the office. The flashlight shuts that way while it shines on it, and if you stay in the light you are pushed back and dazzled. A sealed vent is shut, the mask clears the office, a sprint lasts about 2.5 seconds, and the guard hears your footsteps and sees you on the cameras.
+- Phones and touch screens keep the button mode, and anyone can switch to it with a button.
+
 ## 0.11.1
 - The characters have voices now: 63 recorded lines. They speak when they arrive at a vent or the hall, when they get into the office, when they leave or are pushed back, when they catch you, and now and then when you watch them on a camera. Ibrahim hums at the music box and speaks when it runs low and when it stops. Golden Abdulla speaks when he appears. Voice acting can be turned off in Settings.
 
