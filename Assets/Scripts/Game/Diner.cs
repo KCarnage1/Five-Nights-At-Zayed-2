@@ -25,7 +25,7 @@ namespace Fnaz.Game
         public Transform[] Left, Right; public float Width = 6f;
         public float Open;            // 0 closed .. 1 open
         public float Strain;          // 0..1 (pressure), bulges and shakes the cloth
-        public float Target;
+        public float Target; public float BulgeSign = -1f;
         Spring open; float t;
         Vector3[] baseL, baseR;
         public void Init() { baseL = new Vector3[Left.Length]; baseR = new Vector3[Right.Length]; for (int i = 0; i < Left.Length; i++) baseL[i] = Left[i].localPosition; for (int i = 0; i < Right.Length; i++) baseR[i] = Right[i].localPosition; open.Snap(Target); }
@@ -44,7 +44,7 @@ namespace Fnaz.Game
             float slide = Open * (Width * 0.5f - 0.1f) * (1f - 0.55f * (1f - k));
             float ripple = Mathf.Sin(t * 1.3f + i * 0.9f) * 0.02f;
             float bulge = Strain * 0.25f * Mathf.Sin(Mathf.PI * (i + 0.5f) / n) + shake * (Mathf.PerlinNoise(t * 20f, i) - 0.5f) * 0.12f;
-            s.localPosition = b + new Vector3(side * slide + ripple, 0f, -bulge);
+            s.localPosition = b + new Vector3(side * slide + ripple, 0f, BulgeSign * bulge);
             s.localScale = new Vector3(s.localScale.x, s.localScale.y, 1f);
         }
     }
@@ -61,6 +61,19 @@ namespace Fnaz.Game
             float prev = y.Value;
             y.Step(target, 3.2f, 0.9f, Time.deltaTime);
             Panel.localPosition = basePos + new Vector3(0f, y.Value * (Height - 0.1f), 0f);
+        }
+    }
+
+    /// <summary>The wall vent: the grate swings open on its top hinge, with something glowing inside.</summary>
+    public sealed class VentView : MonoBehaviour
+    {
+        public Transform Grate; public Light Glow; public bool IsOpen; Spring angle;
+        public void Open() { IsOpen = true; } public void Close() { IsOpen = false; }
+        void Update()
+        {
+            if (Grate == null) return; angle.Step(IsOpen ? -88f : 0f, 3.0f, 0.45f, Time.deltaTime);   // under-damped: it clangs and rattles
+            Grate.localRotation = Quaternion.Euler(angle.Value, 0f, 0f);
+            if (Glow != null) { Glow.enabled = IsOpen; Glow.intensity = IsOpen ? 2.5f * (Mathf.PerlinNoise(Time.time * 9f, 3f) > 0.2f ? 1f : 0.1f) : 0f; }
         }
     }
 
@@ -88,12 +101,23 @@ namespace Fnaz.Game
         public readonly List<GameObject> Barricades = new List<GameObject>();
         public Transform StagePosA, StagePosB, StagePosC, DeskSpot, MonitorScreen, GeneratorPanel, BreakerPanel, ExitDoor, PhoneSpot;
         public Light OfficeLamp, GeneratorLight, BreakerLight;
-        public Renderer MonitorRenderer;
+        public Renderer MonitorRenderer; public VentView Vent;
+        /// <summary>Modelled props from Resources/Models/Props (made by tools/models/build_env.py). Falls back to plain shapes when missing.</summary>
+        public static bool UseModels = true;
         public readonly Dictionary<string, Transform> CamSpots = new Dictionary<string, Transform>();
         public const float Wall = 3.4f;
 
         Material floorM, wallM, woodM, darkM, redM, clothM, metalM, boothM;
         DinerMap map = new DinerMap();
+
+        static GameObject Prefab(string n) { return UseModels ? Resources.Load<GameObject>("Models/Props/" + n) : null; }
+        GameObject Place(string n, Vector3 pos, float yaw, Transform parent = null, float scale = 1f)
+        {
+            var p = Prefab(n); if (p == null) return null;
+            var g = Object.Instantiate(p, parent != null ? parent : Root); g.name = n; g.transform.localPosition = pos; g.transform.localRotation = Quaternion.Euler(0, yaw, 0); g.transform.localScale = Vector3.one * scale;
+            foreach (var c in g.GetComponentsInChildren<Collider>()) Object.Destroy(c); return g;
+        }
+        static void HidePrimitive(GameObject g) { foreach (var r in g.GetComponents<Renderer>()) r.enabled = false; }
 
         public static Diner Build()
         {
@@ -164,8 +188,9 @@ namespace Fnaz.Game
             for (int i = 0; i < 3; i++)
             {
                 var stage = new GameObject("Stage" + i).transform; stage.SetParent(Root, false); stage.localPosition = new Vector3(xs[i], 0, 14.7f);
-                Prim.Cube("Platform", stage, new Vector3(0, 0.25f, 0), new Vector3(6.2f, 0.5f, 4.4f), woodM, true);
-                Prim.Cube("BackDrop", stage, new Vector3(0, 1.7f, 2.1f), new Vector3(6.2f, 3.2f, 0.2f), redM, false);
+                bool stageModel = Place("stage", Vector3.zero, 180f, stage) != null;
+                if (!stageModel) { Prim.Cube("Platform", stage, new Vector3(0, 0.25f, 0), new Vector3(6.2f, 0.5f, 4.4f), woodM, true); Prim.Cube("BackDrop", stage, new Vector3(0, 1.7f, 2.1f), new Vector3(6.2f, 3.2f, 0.2f), redM, false); }
+                else Prim.Cube("PlatformCollider", stage, new Vector3(0, 0.25f, 0), new Vector3(6.2f, 0.5f, 4.4f), null, true).GetComponent<Renderer>().enabled = false;
                 // stage lights
                 var l = new GameObject("StageLight"); l.transform.SetParent(stage, false); l.transform.localPosition = new Vector3(0, 3f, -0.5f);
                 var lt = l.AddComponent<Light>(); lt.type = LightType.Spot; lt.spotAngle = 70; lt.range = 9; lt.intensity = 1.2f; lt.color = new Color(1f, 0.6f, 0.4f);
@@ -173,13 +198,15 @@ namespace Fnaz.Game
                 // curtain: slats in two halves
                 var cur = new GameObject("Curtain" + i).transform; cur.SetParent(stage, false); cur.localPosition = new Vector3(0, 0, -2.1f);
                 int n = 9; var L = new Transform[n]; var R = new Transform[n]; float wdt = 6f / (2 * n);
-                for (int k = 0; k < n; k++)
+                var curModel = Place("curtain", Vector3.zero, 180f, cur);
+                if (curModel != null) { for (int k = 0; k < n; k++) { L[k] = curModel.transform.Find("SlatL" + k); R[k] = curModel.transform.Find("SlatR" + k); } }
+                for (int k = 0; curModel == null && k < n; k++)
                 {
                     float px = (k + 0.5f) * wdt;
                     L[k] = Prim.Cube("SlatL" + k, cur, new Vector3(-px, Wall / 2f + 0.4f, 0), new Vector3(wdt * 1.15f, Wall, 0.08f), clothM, false).transform;
                     R[k] = Prim.Cube("SlatR" + k, cur, new Vector3(px, Wall / 2f + 0.4f, 0), new Vector3(wdt * 1.15f, Wall, 0.08f), clothM, false).transform;
                 }
-                var cv = cur.gameObject.AddComponent<CurtainView>(); cv.Left = L; cv.Right = R; cv.Width = 6f; cv.Target = 1f; cv.Init(); Curtains[i] = cv;
+                var cv = cur.gameObject.AddComponent<CurtainView>(); cv.Left = L; cv.Right = R; cv.Width = 6f; cv.Target = 1f; cv.BulgeSign = curModel != null ? 1f : -1f; cv.Init(); Curtains[i] = cv;
                 // interaction volume in front
                 var it = Prim.Cube("CurtainHit", stage, new Vector3(0, 1.6f, -2.7f), new Vector3(5.5f, 3f, 1.2f), null, false);
                 it.GetComponent<Renderer>().enabled = false; var col = it.AddComponent<BoxCollider>(); col.isTrigger = true;
@@ -196,24 +223,47 @@ namespace Fnaz.Game
             for (int i = 0; i < ts.Length; i++)
             {
                 var t = new GameObject("Table" + i).transform; t.SetParent(Root, false); t.localPosition = new Vector3(ts[i].x, 0, ts[i].y);
-                Prim.Cyl("Leg", t, new Vector3(0, 0.5f, 0), new Vector3(0.2f, 0.5f, 0.2f), metalM);
-                var tp = Prim.Cyl("Top", t, new Vector3(0, 1.0f, 0), new Vector3(1.9f, 0.05f, 1.9f), top, true);
+                bool tableModel = Place("table", Vector3.zero, i * 37f, t) != null;
+                if (!tableModel) { Prim.Cyl("Leg", t, new Vector3(0, 0.5f, 0), new Vector3(0.2f, 0.5f, 0.2f), metalM); Prim.Cyl("Top", t, new Vector3(0, 1.0f, 0), new Vector3(1.9f, 0.05f, 1.9f), top, true); }
+                else Prim.Cyl("TopCollider", t, new Vector3(0, 0.95f, 0), new Vector3(1.9f, 0.05f, 1.9f), null, true).GetComponent<Renderer>().enabled = false;
                 var hide = Prim.Cube("HideZone", t, new Vector3(0, 0.4f, 0), new Vector3(1.8f, 0.8f, 1.8f), null, false);
                 hide.GetComponent<Renderer>().enabled = false; var bc = hide.AddComponent<BoxCollider>(); bc.isTrigger = true; hide.name = "TableHide";
                 for (int c = 0; c < 4; c++)
                 {
                     float a = c * 90f * Mathf.Deg2Rad + i;
+                    if (Place("chair", new Vector3(Mathf.Sin(a) * 1.45f, 0f, Mathf.Cos(a) * 1.45f), a * Mathf.Rad2Deg + 180f, t) != null) continue;
                     var ch = Prim.Cube("Chair", t, new Vector3(Mathf.Sin(a) * 1.35f, 0.45f, Mathf.Cos(a) * 1.35f), new Vector3(0.5f, 0.1f, 0.5f), boothM, true);
                     Prim.Cube("Back", ch.transform, new Vector3(0, 3.5f, 0), new Vector3(1f, 6f, 0.15f), boothM, false);
                 }
                 // party hat or cup
-                if (i % 2 == 0) Prim.Make(PrimitiveType.Cylinder, "Cup", t, new Vector3(0.3f, 1.12f, 0.1f), new Vector3(0.12f, 0.1f, 0.12f), Mats.Lit(Color.white, 0.8f));
+                if (!tableModel && i % 2 == 0) Prim.Make(PrimitiveType.Cylinder, "Cup", t, new Vector3(0.3f, 1.12f, 0.1f), new Vector3(0.12f, 0.1f, 0.12f), Mats.Lit(Color.white, 0.8f));
                 Tables.Add(t);
             }
         }
 
+        void BuildModelDecor()
+        {
+            // framed posters of the cast on the north wall, between the stages, and two on the office-side wall
+            string[] who = { "zayed", "bubbles", "taffy", "sherbet" }; float[] px = { -12f, -4.5f, 4.5f, 12f };
+            for (int i = 0; i < 4; i++) Place("poster_" + who[i], new Vector3(px[i], 1.9f, 16.82f), 180f);
+            Place("poster_golden", new Vector3(-3f, 1.9f, -1.38f), 0f); Place("poster_zayed", new Vector3(8f, 1.9f, -1.38f), 0f);
+            for (int i = 0; i < 3; i++) Place("arcade", new Vector3(13.2f, 0f, 5f + i * 1.5f), -90f);
+            Place("balloons", new Vector3(-3.8f, 0f, 9f), 0f); Place("balloons", new Vector3(4.7f, 0f, 9.2f), 57f);
+            for (int k = 0; k < 4; k++) Place("bunting", new Vector3(-4.5f + k * 3f, 3.05f, 12.3f), 180f);
+            for (int ix = -2; ix <= 2; ix++) for (int iz = 0; iz < 3; iz++) Place("pendant", new Vector3(ix * 5.5f, 3.4f, 1f + iz * 6f), 0f);
+            Place("prize_box", new Vector3(12f, 0f, 12.2f), 197f); Place("shelf", new Vector3(-13.6f, 0f, 9.6f), 90f); Place("exit_door", new Vector3(-9f, 0f, -1.42f), 0f);
+            var v = Place("vent", new Vector3(-4.2f, 1.2f, -1.38f), 0f);
+            if (v != null)
+            {
+                var vv = v.AddComponent<VentView>(); vv.Grate = v.transform.Find("VentGrate"); var gl = new GameObject("VentGlow"); gl.transform.SetParent(v.transform, false); gl.transform.localPosition = new Vector3(0, 0, 0.5f);
+                vv.Glow = gl.AddComponent<Light>(); vv.Glow.type = LightType.Point; vv.Glow.range = 4f; vv.Glow.color = new Color(1f, 0.55f, 0.1f); vv.Glow.enabled = false; Vent = vv;
+            }
+            Place("desk", new Vector3(0f, 0f, -7.5f), 0f);
+        }
+
         void BuildDecor()
         {
+            BuildModelDecor();
             // posters of the cast on the walls (their real faces)
             string[] posters = { "zayed", "bubbles", "taffy", "sherbet", "golden" };
             for (int i = 0; i < 5; i++)

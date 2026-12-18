@@ -78,6 +78,7 @@ namespace Fnaz.Game
             for (int i = 0; i < 4; i++) { views[i] = AnimatronicView.Create(dir.Brains[i], built[i], diner); views[i].LookAt = player.Cam.transform; views[i].Barks = barks[i]; }
             // reset the world
             for (int i = 0; i < 3; i++) { diner.Curtains[i].Target = 1f; diner.Curtains[i].Strain = 0f; }
+            if (diner.Vent != null) diner.Vent.Close();
             diner.Door.Closed = false; diner.SetDark(false); diner.SetPowerOut(false); foreach (var b in diner.Barricades) b.SetActive(false);
             foreach (var p in diner.Pickups) { p.Taken = false; p.gameObject.SetActive(true); }
             diner.GeneratorLight.color = new Color(0.4f, 1f, 0.5f); diner.BreakerLight.enabled = false;
@@ -359,7 +360,7 @@ namespace Fnaz.Game
             {
                 case EventKind.HourChanged: audio.Play2D("chime", 0.6f); hud.ShowToast(Content.Clock[Mathf.Clamp(e.A, 0, 6)]); if (dir.Cfg.Levels[3] > 0 && dir.Dark) { if (e.A >= 3) diner.Barricades[0].SetActive(true); if (e.A >= 4) diner.Barricades[1].SetActive(true); if (e.A == 3) hud.ShowToast("Something is blocking the kitchen door..."); } break;
                 case EventKind.CurtainKnock: audio.PlayAt("knock", diner.Curtains[e.A].transform.position, 1f, 1f, 28f); break;
-                case EventKind.CurtainBreak: diner.Curtains[e.A].Target = 1f; audio.PlayAt("swish", diner.Curtains[e.A].transform.position, 1f, 0.8f, 30f); hud.ShowToast(Content.CurtainNames[e.A] + " flew open!"); break;
+                case EventKind.CurtainBreak: if (diner.Vent != null && (customNight || night >= 2)) { diner.Vent.Open(); audio.PlayAt("slam", diner.Vent.transform.position, 0.8f, 0.8f, 30f); } diner.Curtains[e.A].Target = 1f; audio.PlayAt("swish", diner.Curtains[e.A].transform.position, 1f, 0.8f, 30f); hud.ShowToast(Content.CurtainNames[e.A] + " flew open!"); break;
                 case EventKind.Released: { var v = views[e.A]; v.Bark(e.A == 0 ? "zayed2" : e.A == 1 ? "bonnie2" : "foxy1"); hud.Static = 0.15f; break; }
                 case EventKind.PowerOut: if (e.A == 0) { audio.Play2D("power", 1f); hud.ShowToast("The power died."); diner.SetPowerOut(true); } else { audio.Play2D("power", 1f); diner.SetDark(true, 0.03f); diner.BreakerLight.enabled = true; hud.ShowToast("Power fault! Reset it at the monitor."); objective = "Hold E at the office monitor, wait, then throw the breaker by Stage C."; } break;
                 case EventKind.BootComplete: Achievements.Unlock("lights"); audio.Play2D("power", 1f); bootYaw = player.Yaw; falconArmedYaw = true; objective = "Run. Do not look back."; break;
