@@ -179,6 +179,7 @@ namespace Fnaz.Core
             if (State == BState.Chasing) State = BState.Roaming;
 
             if (w.Noise > 0.35f) lured = w.InOffice ? DinerMap.Entry : w.PlayerNode;
+            if (w.Distraction >= 0) lured = w.Distraction;
 
             if (!hopping)
             {
@@ -281,7 +282,7 @@ namespace Fnaz.Core
                 {
                     int here = map.Nearest(Pos);
                     // patrol: drift toward the player's wing but never beeline
-                    int target = rng.Value() < 0.45f ? (w.InOffice ? DinerMap.Entry : w.PlayerNode) : map.HideNode[(int)(rng.Value() * 3) % 3];
+                    int target = w.Distraction >= 0 ? w.Distraction : (rng.Value() < 0.45f ? (w.InOffice ? DinerMap.Entry : w.PlayerNode) : map.HideNode[(int)(rng.Value() * 3) % 3]);
                     if (target == here) { List<int> a = map.Adj[here]; target = a[(int)(rng.Value() * a.Count) % a.Count]; }
                     if (target == DinerMap.Office || target == DinerMap.Generator) target = DinerMap.Entry;
                     StepToward(target);

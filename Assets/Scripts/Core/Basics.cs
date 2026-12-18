@@ -99,6 +99,8 @@ namespace Fnaz.Core
         public bool[] Seen = new bool[(int)Who.Count];       // animatronic is inside the player's view
         public bool[] Sees = new bool[(int)Who.Count];       // animatronic has line of sight to the player
         public bool EyeContact;                              // player stares at the Falcon's eyes
+        /// <summary>Node a thrown glass landed at (or -1). Cat and Goat go to investigate.</summary>
+        public int Distraction = -1;
         public float Noise;                                  // 0..1, derived by the Director
         public int Hour;
     }
