@@ -1,0 +1,180 @@
+using System;
+using System.Collections.Generic;
+
+namespace Fnaz.Core
+{
+    public sealed class NightConfig
+    {
+        public int Night = 1;
+        public int[] Levels = new int[(int)Who.Count];
+        public float HourSeconds = 60f;
+        public float GraceSeconds = 25f;
+        public bool Custom;
+
+        public static NightConfig ForNight(int n)
+        {
+            var c = new NightConfig { Night = n };
+            //                      Camel Cat Goat Falcon
+            int[][] t = { new[]{3,0,0,0}, new[]{5,3,0,0}, new[]{7,5,4,0}, new[]{9,8,7,0}, new[]{11,10,9,10} };
+            int[] row = t[Math.Max(0, Math.Min(4, n - 1))];
+            for (int i = 0; i < row.Length; i++) c.Levels[i] = row[i];
+            return c;
+        }
+    }
+
+    public sealed class Curtain
+    {
+        public bool Closed;
+        public float Pressure;
+        public bool Knock1, Knock2;
+    }
+
+    public enum Mission { None, GoToGenerator, Booting, Dark }
+
+    /// <summary>
+    /// Owns one night: the clock, power, curtains, the four brains and the Night 5 mission.
+    /// Pure logic; the Unity layer feeds it a World each frame and reads the results.
+    /// </summary>
+    public sealed class Director
+    {
+        public const int Hours = 6;
+        public readonly NightConfig Cfg;
+        public readonly DinerMap Map = new DinerMap();
+        public readonly Brain[] Brains = new Brain[(int)Who.Count];
+        public readonly Curtain[] Curtains = { new Curtain(), new Curtain(), new Curtain() };
+        public readonly List<GameEvent> Events = new List<GameEvent>();
+        readonly IRng rng;
+
+        public float Elapsed, Power = 100f, Battery = 100f, Noise;
+        public bool DoorClosed, MonitorUp, FlashOn, PowerOut, Dead, Won;
+        public Who KilledBy;
+        public Mission Phase = Mission.None;
+        public float BootProgress;
+        public const float BootSeconds = 5f;
+        bool falconSpawned; float falconWait;
+        int lastHour;
+
+        public int Hour { get { return Math.Min(Hours, (int)(Elapsed / Cfg.HourSeconds)); } }
+        public bool Dark { get { return Phase == Mission.Dark; } }
+        public bool InGrace { get { return Elapsed < Cfg.GraceSeconds; } }
+
+        public Director(NightConfig cfg, uint seed)
+        {
+            Cfg = cfg; rng = new XorShift(seed);
+            Brains[0] = new CamelBrain(Map, rng);
+            Brains[1] = new CatBrain(Map, rng);
+            Brains[2] = new GoatBrain(Map, rng);
+            Brains[3] = new FalconBrain(Map, rng);
+            for (int i = 0; i < Brains.Length; i++) Brains[i].Level = cfg.Levels[i];
+            if (cfg.Levels[(int)Who.Falcon] > 0) Phase = Mission.None;
+        }
+
+        public FalconBrain Falcon { get { return (FalconBrain)Brains[3]; } }
+        public GoatBrain Goat { get { return (GoatBrain)Brains[2]; } }
+
+        // ---- player actions -------------------------------------------------
+        public void SetCurtain(int i, bool closed) { Curtains[i].Closed = closed; if (closed) Curtains[i].Pressure = Math.Min(Curtains[i].Pressure, 0.999f); }
+        public void Tighten(int i) { var c = Curtains[i]; c.Pressure = 0f; c.Knock1 = c.Knock2 = false; }
+        public void SetDoor(bool closed) { DoorClosed = closed && !PowerOut; }
+        public void SetMonitor(bool up) { MonitorUp = up && !PowerOut; }
+        public void SetFlash(bool on) { FlashOn = on && Battery > 0f; }
+
+        /// <summary>Night 5: hold at the generator. Returns true when the boot completes.</summary>
+        public bool Boot(float dt)
+        {
+            if (Phase != Mission.GoToGenerator && Phase != Mission.Booting) return false;
+            Phase = Mission.Booting;
+            BootProgress += dt / BootSeconds;
+            if (BootProgress >= 1f)
+            {
+                BootProgress = 1f; Phase = Mission.Dark;
+                Events.Add(new GameEvent(EventKind.BootComplete));
+                Events.Add(new GameEvent(EventKind.LightsOut));
+                Falcon.Arm(); falconWait = 0f;
+                return true;
+            }
+            return false;
+        }
+        public void CancelBoot() { if (Phase == Mission.Booting) { Phase = Mission.GoToGenerator; BootProgress = Math.Max(0f, BootProgress - 0.2f); } }
+
+        // ---- simulation -----------------------------------------------------
+        public void Tick(float dt, World w)
+        {
+            Events.Clear();
+            if (Dead || Won) return;
+            Elapsed += dt;
+            w.Hour = Hour;
+            if (Hour != lastHour) { lastHour = Hour; Events.Add(new GameEvent(EventKind.HourChanged, Hour)); }
+
+            // Night 5 mission opens thirty seconds in, after the phone call.
+            if (Cfg.Levels[(int)Who.Falcon] > 0 && Phase == Mission.None && Elapsed > 30f)
+            { Phase = Mission.GoToGenerator; Events.Add(new GameEvent(EventKind.MissionStep, 1)); }
+
+            UpdatePowerAndBattery(dt, w);
+            UpdateNoise(dt, w);
+            w.Noise = Noise; w.DoorClosed = DoorClosed; w.Flash = FlashOn; w.PowerOn = !PowerOut;
+            UpdateCurtains(dt);
+
+            if (Phase == Mission.Dark && Falcon.Armed && !falconSpawned)
+            {
+                falconWait += dt;
+                if (w.LookedBehind || falconWait > 9f) { Falcon.SpawnBehind(w, Events); falconSpawned = true; }
+            }
+
+            for (int i = 0; i < Brains.Length; i++)
+            {
+                if (Brains[i].Level <= 0) continue;
+                if (i == (int)Who.Falcon && !falconSpawned) continue;
+                if (Brains[i].State == BState.Gone) continue;
+                Brains[i].Tick(dt, w, Events);
+            }
+
+            for (int i = 0; i < Events.Count; i++)
+                if (Events[i].Kind == EventKind.Caught) { Dead = true; KilledBy = (Who)Events[i].A; return; }
+
+            if (Elapsed >= Hours * Cfg.HourSeconds) { Won = true; Events.Add(new GameEvent(EventKind.NightWon)); }
+        }
+
+        void UpdatePowerAndBattery(float dt, World w)
+        {
+            float use = 0.05f + (DoorClosed ? 0.30f : 0f) + (MonitorUp ? 0.12f : 0f);
+            Power = Math.Max(0f, Power - use * dt);
+            if (Power <= 0f && !PowerOut)
+            {
+                PowerOut = true; DoorClosed = false; MonitorUp = false;
+                Events.Add(new GameEvent(EventKind.PowerOut));
+                for (int i = 0; i < 3; i++) Brains[i].Release(Events);
+            }
+            if (FlashOn) { Battery = Math.Max(0f, Battery - 0.9f * dt); if (Battery <= 0f) FlashOn = false; }
+            else Battery = Math.Min(100f, Battery + 0.35f * dt);
+        }
+
+        void UpdateNoise(float dt, World w)
+        {
+            float target = w.Sprinting ? 1f : (w.Moving ? 0.3f : 0f);
+            Noise = AiMath.Approach(Noise, target, (target > Noise ? 2.0f : 0.8f) * dt);
+        }
+
+        void UpdateCurtains(float dt)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                Brain b = Brains[i]; Curtain c = Curtains[i];
+                if (b.Level <= 0 || b.State != BState.OnStage) continue;
+                if (InGrace) continue;
+                if (c.Closed)
+                {
+                    float rate = (0.0025f + 0.0055f * b.Level / 20f) * (1f + 0.12f * Hour);
+                    c.Pressure += rate * dt;
+                    if (!c.Knock1 && c.Pressure > 0.5f) { c.Knock1 = true; Events.Add(new GameEvent(EventKind.CurtainKnock, i, c.Pressure)); }
+                    if (!c.Knock2 && c.Pressure > 0.8f) { c.Knock2 = true; Events.Add(new GameEvent(EventKind.CurtainKnock, i, c.Pressure)); }
+                    if (c.Pressure >= 1f) { c.Closed = false; c.Pressure = 0f; c.Knock1 = c.Knock2 = false; Events.Add(new GameEvent(EventKind.CurtainBreak, i)); b.Release(Events); }
+                }
+                else if (rng.Value() < AiMath.Hazard(AiMath.Lambda(0.07f, b.Level, Hour), dt))
+                {
+                    Events.Add(new GameEvent(EventKind.CurtainBreak, i)); b.Release(Events);
+                }
+            }
+        }
+    }
+}

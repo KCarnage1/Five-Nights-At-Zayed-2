@@ -1,0 +1,7 @@
+{
+  "name": "Fnaz.Core",
+  "rootNamespace": "Fnaz.Core",
+  "references": [],
+  "noEngineReferences": true,
+  "autoReferenced": true
+}
