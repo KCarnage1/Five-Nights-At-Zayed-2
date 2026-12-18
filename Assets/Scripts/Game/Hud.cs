@@ -139,19 +139,69 @@ namespace Fnaz.Game
             Label(top, new Rect(0, H / 2f - 120, w, 140), big, new Color(1, 1, 1, alpha)); if (!string.IsNullOrEmpty(bottom)) Label(bottom, new Rect(0, H / 2f + 40, w, 60), mid, new Color(0.8f, 0.8f, 0.8f, alpha));
         }
 
-        public void Menu(string[] nightLabels, System.Action<string> onPick, bool canContinue, int continueNight, bool customUnlocked)
+        // ---- title screen: same look as Five Nights at Zayed's 1 (Titan One, stacked white wordmark, >> cursor, blue CRT tint) ----
+        public float MenuT;                       // seconds since the menu opened (drives the slide-in)
+        Texture2D shade, lineTex; GUIStyle menuBtn, tag; Font titan;
+
+        void MenuStyles()
         {
-            float w = W; Rect(new Rect(0, 0, w, H), new Color(0, 0, 0, 0.55f));
-            Label("FIVE NIGHTS AT", new Rect(0, 120, w, 60), mid, new Color(0.85f, 0.85f, 0.8f));
-            Label("ZAYED'S", new Rect(0, 170, w, 110), new GUIStyle(big) { fontSize = 120 }, new Color(0.95f, 0.8f, 0.2f));
-            Label("SHABUBU'S REVENGE", new Rect(0, 285, w, 70), title, new Color(0.9f, 0.15f, 0.2f));
-            float y = 470;
-            if (Button("New Game", y)) onPick("new"); y += 80;
-            if (canContinue && Button("Continue  (Night " + continueNight + ")", y)) onPick("continue"); if (canContinue) y += 80;
-            if (customUnlocked && Button("Custom Night", y)) onPick("custom"); if (customUnlocked) y += 80;
-            if (Button("Controls", y)) onPick("controls"); y += 80;
-            if (Button("Quit", y)) onPick("quit");
-            Label("Close the curtains. Keep moving. Do not look into his eyes.", new Rect(0, H - 80, w, 40), center, new Color(0.7f, 0.7f, 0.7f));
+            if (menuBtn != null) return;
+            titan = Resources.Load<Font>("Fonts/TitanOne");           // falls back to the default font if missing
+            shade = new Texture2D(64, 1, TextureFormat.RGBA32, false); shade.wrapMode = TextureWrapMode.Clamp;
+            for (int x = 0; x < 64; x++) shade.SetPixel(x, 0, new Color(0.008f, 0.016f, 0.04f, Mathf.SmoothStep(0.95f, 0f, x / 63f)));
+            shade.Apply();
+            lineTex = new Texture2D(1, 5, TextureFormat.RGBA32, false); lineTex.wrapMode = TextureWrapMode.Repeat; lineTex.filterMode = FilterMode.Point;
+            for (int y = 0; y < 5; y++) lineTex.SetPixel(0, y, y < 2 ? new Color(0, 0, 0, 0.38f) : new Color(0, 0, 0, 0f));
+            lineTex.Apply();
+            var clear = new Texture2D(1, 1); clear.SetPixel(0, 0, new Color(0, 0, 0, 0)); clear.Apply();
+            menuBtn = new GUIStyle(GUI.skin.button) { fontSize = 38, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(56, 10, 0, 0), font = titan };
+            menuBtn.normal.background = clear; menuBtn.hover.background = clear; menuBtn.active.background = clear; menuBtn.focused.background = clear;
+            menuBtn.normal.textColor = new Color(0.91f, 0.93f, 0.96f); menuBtn.hover.textColor = Color.white; menuBtn.active.textColor = new Color(0.75f, 0.8f, 1f);
+            tag = new GUIStyle(GUI.skin.label) { fontSize = 24, font = titan, normal = { textColor = new Color(0.48f, 0.53f, 0.65f) } };
+        }
+
+        bool MenuButton(string label, float x, float y, float delay)
+        {
+            float k = Ease.OutCubic((MenuT - delay) / 0.45f); var r = new Rect(x - (1f - k) * 120f, y, 400, 58);
+            var o = GUI.color; GUI.color = new Color(1, 1, 1, k);
+            bool hot = r.Contains(Event.current.mousePosition);
+            if (hot) { var st = new GUIStyle(menuBtn) { fontSize = 34, padding = new RectOffset(0, 0, 0, 0) }; GUI.Label(new Rect(r.x + 8, r.y, 60, 58), ">>", st); }
+            bool clicked = GUI.Button(r, label, menuBtn); GUI.color = o; return clicked && k > 0.9f;
+        }
+
+        public void Menu(System.Action<string> onPick, bool canContinue, int continueNight, bool customUnlocked)
+        {
+            MenuStyles(); float w = W, t = Time.unscaledTime; MenuT += Time.unscaledDeltaTime;
+            // blue CRT tint over the 3D diner, dark panel for the text, scanlines and a heavy vignette like FNAZ 1
+            Rect(new Rect(0, 0, w, H), new Color(0.11f, 0.23f, 0.59f, 0.28f));
+            GUI.DrawTexture(new Rect(0, 0, w * 0.55f, H), shade, ScaleMode.StretchToFill);
+
+            // stacked white wordmark, glowing blue, with an occasional flicker
+            float flick = Mathf.PerlinNoise(t * 2.2f, 7f) > 0.9f ? 0.55f : 1f;
+            var l1 = new GUIStyle(big) { fontSize = 112, alignment = TextAnchor.UpperLeft, font = titan }; var l2 = new GUIStyle(l1) { fontSize = 58 }; var l3 = new GUIStyle(l1) { fontSize = 132 };
+            Wordmark("Five Nights", 150, 90, l1, flick); Wordmark("at", 156, 214, l2, flick); Wordmark("Zayed's", 150, 262, l3, flick);
+            var rev = new GUIStyle(l2) { fontSize = 50 };
+            Label("SHABUBU'S REVENGE", new Rect(159, 459, 1100, 70), rev, new Color(0.23f, 0f, 0.03f));
+            Label("SHABUBU'S REVENGE", new Rect(156, 456, 1100, 70), rev, new Color(1f, 0.16f, 0.24f, 0.82f + 0.18f * Mathf.Sin(t * 2.4f)));
+
+            float x1 = 150f, x2 = 540f, y = 580f, d = 0.4f; int n = 0;
+            string[] ids = { canContinue ? "continue" : null, customUnlocked ? "custom" : null, "new", "controls", "quit" };
+            string[] lbl = { "Continue (Night " + continueNight + ")", "Custom night", "New game", "Controls", "Quit" };
+            for (int i = 0; i < ids.Length; i++)
+            {
+                if (ids[i] == null) continue;
+                float x = n % 2 == 0 ? x1 : x2; float yy = y + (n / 2) * 58f;
+                if (MenuButton(lbl[i], x, yy, d + n * 0.045f)) onPick(ids[i]); n++;
+            }
+            Label("prototype build", new Rect(w - 360, H - 62, 330, 30), new GUIStyle(tag) { alignment = TextAnchor.MiddleRight }, new Color(0.48f, 0.53f, 0.65f));
+            // scanlines last so they sit over everything
+            GUI.DrawTextureWithTexCoords(new Rect(0, 0, w, H), lineTex, new Rect(0, 0, 1, H / 5f));
+        }
+
+        void Wordmark(string text, float x, float y, GUIStyle st, float a)
+        {
+            for (int i = 0; i < 6; i++) { float ang = i * Mathf.PI / 3f; Label(text, new Rect(x + Mathf.Cos(ang) * 4f, y + Mathf.Sin(ang) * 4f, 1400, 200), st, new Color(0.67f, 0.75f, 1f, 0.07f * a)); }
+            Label(text, new Rect(x + 3, y + 3, 1400, 200), st, Color.black); Label(text, new Rect(x, y, 1400, 200), st, new Color(1, 1, 1, a));
         }
 
         public void Controls(System.Action back)

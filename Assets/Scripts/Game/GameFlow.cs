@@ -49,6 +49,7 @@ namespace Fnaz.Game
         // ===== menu / flow ================================================================================
         void ShowMenu()
         {
+            hud.MenuT = 0f; BuildMenuScene();
             state = S.Menu; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; audio.SilenceAll();
             DestroyViews(); player.gameObject.SetActive(false); menuCam.gameObject.SetActive(true); menuCam.enabled = true; diner.SetDark(false); diner.SetPowerOut(false);
             for (int i = 0; i < 3; i++) { diner.Curtains[i].Target = 1f; }
@@ -63,7 +64,7 @@ namespace Fnaz.Game
             NightConfig cfg = custom_ ? new NightConfig { Night = 5, Custom = true, Levels = (int[])custom.Clone() } : NightConfig.ForNight(n);
             dir = new Director(cfg, (uint)(System.Environment.TickCount | 1));
             // custom night with a Falcon: the mission opens the same way, using the Night 5 rules
-            DestroyViews(); var root = diner.transform;
+            ClearMenuScene(); DestroyViews(); var root = diner.transform;
             var built = new[] { Characters.Camel(root), Characters.Cat(root), Characters.Goat(root), Characters.Falcon(root) };
             string[][] barks = { Content.Voices("f2_wZayed").Length > 0 ? Concat(Content.CamelBarks, Content.Voices("f2_wZayed")) : Content.CamelBarks, Concat(Content.CatBarks, Content.Voices("f2_wBubbles")), Concat(Content.GoatBarks, Content.Voices("f2_wTaffy")), Concat(Content.FalconBarks, Content.Voices("f2_wSherbet")) };
             for (int i = 0; i < 4; i++) { views[i] = AnimatronicView.Create(dir.Brains[i], built[i], diner); views[i].LookAt = player.Cam.transform; views[i].Barks = barks[i]; }
@@ -101,14 +102,39 @@ namespace Fnaz.Game
             diner.SetPowerOut(dir != null && dir.PowerOut && state != S.Menu);
         }
 
+        // ===== title-screen scene: the cast on their stages, dust in the air, the Falcon blinking in at the back =====
+        readonly List<Characters.Built> menuCast = new List<Characters.Built>(); Characters.Built menuFalcon; GameObject dust; Light menuLight;
+        void BuildMenuScene()
+        {
+            ClearMenuScene();
+            var root = diner.transform; var map = Perceiver.Map;
+            Characters.Built[] bs = { Characters.Camel(root), Characters.Cat(root), Characters.Goat(root) };
+            for (int i = 0; i < 3; i++) { var b = bs[i]; b.Root.transform.position = new Vector3(map.Pos[i].X, 0.5f, map.Pos[i].Z); b.Anim.Play(Mood.Stage); b.Anim.LookTarget = menuCam.transform; menuCast.Add(b); }
+            menuFalcon = Characters.Falcon(root); menuFalcon.Root.transform.position = new Vector3(5.5f, 0f, 5.5f); menuFalcon.Anim.Play(Mood.Idle); menuFalcon.Anim.LookTarget = menuCam.transform; menuCast.Add(menuFalcon);
+            dust = new GameObject("Dust"); dust.transform.position = new Vector3(0, 2f, 7f);
+            var ps = dust.AddComponent<ParticleSystem>(); var m = ps.main; m.loop = true; m.startLifetime = 12f; m.startSpeed = 0.04f; m.startSize = 0.035f; m.maxParticles = 500; m.startColor = new Color(1f, 0.85f, 0.6f, 0.35f);
+            var em = ps.emission; em.rateOverTime = 45f; var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(22f, 4f, 18f);
+            dust.GetComponent<ParticleSystemRenderer>().material = Mats.Transparent(Color.white);
+            var ml = new GameObject("MenuLight"); menuLight = ml.AddComponent<Light>(); menuLight.type = LightType.Point; menuLight.range = 16f; menuLight.intensity = 0.8f; menuLight.color = new Color(1f, 0.7f, 0.45f);
+        }
+        void ClearMenuScene()
+        {
+            foreach (var b in menuCast) if (b != null && b.Root != null) Destroy(b.Root); menuCast.Clear(); menuFalcon = null;
+            if (dust != null) Destroy(dust); if (menuLight != null) Destroy(menuLight.gameObject);
+        }
+
         float orbit;
         void MenuCamTick(float dt)
         {
-            orbit += dt * 0.06f; Vector3 c = new Vector3(0, 1.6f, 9f);
-            menuCam.transform.position = new Vector3(Mathf.Sin(orbit) * 7f, 1.9f, 2.5f + Mathf.Cos(orbit * 0.7f) * 1.5f); menuCam.transform.LookAt(c + new Vector3(Mathf.Sin(orbit * 1.3f) * 3f, 0, 4f));
-            audio.SetFear(0.15f, 1f);
+            // slow dolly down the aisle toward the stages, swaying like a handheld camera; curtains breathe; the Falcon blinks in
+            orbit += dt; float u = (orbit * 0.035f) % 1f; float z = Mathf.Lerp(-0.2f, 7.5f, Ease.InOutSine(u < 0.5f ? u * 2f : 2f - u * 2f));
+            menuCam.transform.position = new Vector3(Mathf.Sin(orbit * 0.21f) * 2.2f, 1.55f + Mathf.Sin(orbit * 0.9f) * 0.03f, z);
+            menuCam.transform.rotation = Quaternion.Euler(-2f + Mathf.Sin(orbit * 0.4f) * 1.5f, Mathf.Sin(orbit * 0.17f) * 8f, Mathf.Sin(orbit * 0.31f) * 0.8f);
+            for (int i = 0; i < 3; i++) diner.Curtains[i].Target = Mathf.Clamp01(0.55f + 0.45f * Mathf.Sin(orbit * 0.18f + i * 1.7f));
+            if (menuLight != null) { menuLight.transform.position = menuCam.transform.position + new Vector3(0.4f, 0.6f, 1.5f); menuLight.intensity = 0.8f * (0.8f + 0.2f * Mathf.PerlinNoise(orbit * 8f, 2f)); }
+            if (menuFalcon != null) { bool show = (orbit % 13f) > 8.4f && (orbit % 13f) < 8.95f; foreach (var r in menuFalcon.Root.GetComponentsInChildren<Renderer>(true)) r.enabled = show; if (menuFalcon.EyeLight != null) menuFalcon.EyeLight.enabled = show; }
+            audio.SetFear(0.18f + 0.1f * Mathf.Sin(orbit * 0.5f), 1f);
         }
-
         void PlayTick(float dt)
         {
             if (Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.Escape)) { resume = state; state = S.Pause; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; return; }
@@ -368,7 +394,7 @@ namespace Fnaz.Game
             hud.Begin();
             switch (state)
             {
-                case S.Menu: hud.Menu(null, MenuPick, Save.Night() > 1, Save.Night(), Save.Beaten()); hud.Overlays(0.2f, 0f); break;
+                case S.Menu: hud.Menu(MenuPick, Save.Night() > 1, Save.Night(), Save.Beaten()); hud.Overlays(0.25f, 0f); break;
                 case S.Controls: hud.Controls(() => state = S.Menu); break;
                 case S.Custom: hud.Custom(custom, () => StartNight(5, true), () => state = S.Menu); break;
                 case S.Card:

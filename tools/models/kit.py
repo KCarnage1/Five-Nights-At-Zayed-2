@@ -3,7 +3,10 @@ Characters face -Y in Blender (exports to +Z in Unity). Joints are empties with 
 import bpy, bmesh, math, random
 from mathutils import Vector, Matrix
 
+KEEP = False   # lineup scenes build several characters into one scene
+
 def reset():
+    if KEEP: return
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 def mat(name, color, rough=0.5, metal=0.0, emit=None, strength=0.0, coat=0.0):
@@ -114,3 +117,20 @@ def export_fbx(path, root):
     bpy.ops.export_scene.fbx(filepath=path, use_selection=True, axis_forward='-Z', axis_up='Y', apply_scale_options='FBX_SCALE_ALL',
                              bake_space_transform=True, add_leaf_bones=False, object_types={'EMPTY', 'MESH'}, use_mesh_modifiers=True,
                              mesh_smooth_type='FACE', path_mode='COPY', embed_textures=False)
+
+
+def face_decal(name, png, loc, width, parent_joint, glow=0.55):
+    """The cast's photo face as a plane on the front of the head (faces -Y). Lit enough to stay readable in the dark."""
+    img = bpy.data.images.load(png); ratio = img.size[1] / max(1, img.size[0])
+    bm = bmesh.new(); bm.loops.layers.uv.new("UVMap"); bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=0.5, calc_uvs=True)
+    o = mesh_obj(name, bm); o.scale = (width, width * ratio, 1); o.location = loc; o.rotation_euler = (math.pi / 2, 0, 0)
+    m = bpy.data.materials.new(name + "Mat"); m.use_nodes = True; nt = m.node_tree
+    for n in list(nt.nodes): nt.nodes.remove(n)
+    tex = nt.nodes.new("ShaderNodeTexImage"); tex.image = img
+    bs = nt.nodes.new("ShaderNodeBsdfPrincipled"); out = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(tex.outputs["Color"], bs.inputs["Base Color"]); nt.links.new(tex.outputs["Color"], bs.inputs["Emission Color"])
+    bs.inputs["Emission Strength"].default_value = glow; bs.inputs["Roughness"].default_value = 0.8
+    nt.links.new(bs.outputs["BSDF"], out.inputs["Surface"])
+    o.data.materials.append(m)
+    for p in o.data.polygons: p.use_smooth = True
+    part(o, parent_joint); return o
