@@ -19,6 +19,7 @@ namespace Fnaz.EditorTools
 
         [MenuItem("FNAZ/Build Windows")] public static void Windows() { Build(BuildTarget.StandaloneWindows64, "Builds/Windows/FNAZ-ShabubusRevenge.exe"); }
         [MenuItem("FNAZ/Build macOS")] public static void MacOS() { Build(BuildTarget.StandaloneOSX, "Builds/macOS/FNAZ-ShabubusRevenge.app"); }
+        [MenuItem("FNAZ/Build Windows (Demo: Nights 1-2)")] public static void WindowsDemo() { Build(BuildTarget.StandaloneWindows64, "Builds/Demo/FNAZ-ShabubusRevenge-DEMO.exe", new[] { "FNAZ_DEMO" }); }
         [MenuItem("FNAZ/Build Linux")] public static void Linux() { Build(BuildTarget.StandaloneLinux64, "Builds/Linux/FNAZ-ShabubusRevenge.x86_64"); }
 
         public static void Prepare()
@@ -46,10 +47,10 @@ namespace Fnaz.EditorTools
             so.ApplyModifiedProperties();
         }
 
-        static void Build(BuildTarget t, string path)
+        static void Build(BuildTarget t, string path, string[] defines = null)
         {
             Prepare(); Directory.CreateDirectory(Path.GetDirectoryName(path));
-            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }, locationPathName = path, target = t, options = BuildOptions.None });
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }, locationPathName = path, target = t, options = BuildOptions.None, extraScriptingDefines = defines ?? new string[0] });
             if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) { Debug.LogError("Build failed: " + report.summary.result); EditorApplication.Exit(1); }
         }
     }

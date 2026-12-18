@@ -185,8 +185,8 @@ namespace Fnaz.Game
             Label("SHABUBU'S REVENGE", new Rect(156, 456, 1100, 70), rev, new Color(1f, 0.16f, 0.24f, 0.82f + 0.18f * Mathf.Sin(t * 2.4f)));
 
             float x1 = 150f, x2 = 540f, y = 580f, d = 0.4f; int n = 0;
-            string[] ids = { canContinue ? "continue" : null, customUnlocked ? "custom" : null, "new", "controls", "quit" };
-            string[] lbl = { "Continue (Night " + continueNight + ")", "Custom night", "New game", "Controls", "Quit" };
+            string[] ids = { canContinue ? "continue" : null, customUnlocked ? "custom" : null, "new", "achievements", "controls", "quit" };
+            string[] lbl = { "Continue (Night " + continueNight + ")", "Custom night", "New game", "Achievements", "Controls", "Quit" };
             for (int i = 0; i < ids.Length; i++)
             {
                 if (ids[i] == null) continue;

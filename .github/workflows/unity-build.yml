@@ -11,6 +11,7 @@ jobs:
         include:
           - { targetPlatform: StandaloneWindows64, method: Fnaz.EditorTools.BuildScript.Windows }
           - { targetPlatform: StandaloneLinux64, method: Fnaz.EditorTools.BuildScript.Linux }
+          - { targetPlatform: StandaloneWindows64, method: Fnaz.EditorTools.BuildScript.WindowsDemo, name: demo }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4

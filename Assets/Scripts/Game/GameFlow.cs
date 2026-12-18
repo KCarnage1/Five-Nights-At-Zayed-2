@@ -7,9 +7,15 @@ namespace Fnaz.Game
     /// <summary>Top-level game: menus, nights, interactions, jumpscares, monitor, ending. One MonoBehaviour owns the loop.</summary>
     public sealed class GameFlow : MonoBehaviour
     {
-        enum S { Menu, Controls, Custom, Card, Playing, Monitor, Hiding, Dead, Won, Pause, Ending }
+        enum S { Menu, Controls, Custom, Card, Playing, Monitor, Hiding, Dead, Won, Pause, Ending, Ach }
         S state = S.Menu, resume = S.Playing;
 
+#if FNAZ_DEMO
+        public const bool Demo = true;     // demo build: Nights 1 and 2 only
+#else
+        public const bool Demo = false;
+#endif
+        AchUi ach; readonly int[] lockerUses = new int[3]; bool prevExhausted; float tableT; bool campAwarded;
         Hud hud; AudioBank audio; Diner diner; Player player; Director dir; readonly World world = new World();
         readonly AnimatronicView[] views = new AnimatronicView[4];
         Camera menuCam, monCam; RenderTexture rt;
@@ -37,7 +43,7 @@ namespace Fnaz.Game
             foreach (var l in FindObjectsOfType<Light>()) l.gameObject.SetActive(false);
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat; RenderSettings.ambientLight = new Color(0.045f, 0.045f, 0.06f);
             RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogDensity = 0.028f; RenderSettings.fogColor = new Color(0.015f, 0.015f, 0.02f);
-            hud = new Hud(); audio = AudioBank.Create(); audio.transform.SetParent(transform);
+            hud = new Hud(); ach = new AchUi(); audio = AudioBank.Create(); audio.transform.SetParent(transform);
             diner = Diner.Build(); player = Player.Create(new Vector3(0, 0, -6.5f));
             player.OnFootstep = p => audio.Play2D("step", 0.35f, Random.Range(0.85f, 1.1f));
             var mc = new GameObject("MenuCam"); menuCam = mc.AddComponent<Camera>(); menuCam.clearFlags = CameraClearFlags.SolidColor; menuCam.backgroundColor = Color.black; menuCam.fieldOfView = 60;
@@ -77,6 +83,7 @@ namespace Fnaz.Game
             player.Yaw = 0; player.Pitch = 0; player.Stamina = 100f; player.Batteries = 1; player.Glasses = 1; player.Hidden = false; player.Frozen = false; player.ExhaustedLock = false;
             player.Look(0, 0); player.Cam.enabled = true; menuCam.gameObject.SetActive(false);
             world.Hiding = -1; world.Distraction = -1; canLeave = false; callPlayed = false; callRinging = false; callT = 6f; endingStarted = false; falconArmedYaw = false;
+            for (int i = 0; i < 3; i++) lockerUses[i] = 0; prevExhausted = false; tableT = 0f; campAwarded = false;
             objective = ""; hud.ClearSubs(); hud.Fade = 1f; state = S.Card; cardT = 0f; Cursor.lockState = CursorLockMode.None; audio.SilenceAll();
         }
 
@@ -85,7 +92,7 @@ namespace Fnaz.Game
         // ===== update ======================================================================================
         void Update()
         {
-            float dt = Mathf.Min(Time.deltaTime, 0.05f); hud.Tick(dt);
+            float dt = Mathf.Min(Time.deltaTime, 0.05f); hud.Tick(dt); ach.Tick(dt);
             switch (state)
             {
                 case S.Menu: MenuCamTick(dt); break;
@@ -172,10 +179,20 @@ namespace Fnaz.Game
             dir.Tick(dt, world);
             foreach (var e in dir.Events) Handle(e);
             if (state != S.Playing && state != S.Hiding) return;
+            TrackAchievements(dt);
             Sync(dt);
         }
 
         string promptText; float promptHold;
+
+        void TrackAchievements(float dt)
+        {
+            if (player.ExhaustedLock && !prevExhausted) Achievements.Add("breath"); prevExhausted = player.ExhaustedLock;
+            // hiding under a table while something walks past
+            bool near = false; for (int i = 0; i < 4; i++) if (dir.Brains[i].Active && Vector3.Distance(views[i].transform.position, player.transform.position) < 4f) near = true;
+            if (world.UnderTable && near) { tableT += dt; if (tableT > 2f) Achievements.Unlock("table"); } else tableT = Mathf.Max(0f, tableT - dt);
+            if (!campAwarded && dir.Stationary > 30.5f && dir.Brains[(int)Who.Cat].Level > 0) { campAwarded = true; Achievements.Unlock("camper"); }
+        }
 
         string PromptFor(Interactable ia)
         {
@@ -197,7 +214,7 @@ namespace Fnaz.Game
             {
                 case "curtain":
                     if (press) { var c = dir.Curtains[ia.Index]; var b = dir.Brains[ia.Index];
-                        if (c.Closed) { dir.Tighten(ia.Index); audio.Play2D("swish", 0.7f); hud.ShowToast(Content.CurtainNames[ia.Index] + " pulled tight"); }
+                        if (c.Closed) { dir.Tighten(ia.Index); Achievements.Add("curtains"); audio.Play2D("swish", 0.7f); hud.ShowToast(Content.CurtainNames[ia.Index] + " pulled tight"); }
                         else { dir.SetCurtain(ia.Index, true); audio.Play2D("swish", 0.8f); }
                         if (b.State != BState.OnStage && b.Level > 0) hud.ShowToast("Nobody behind it any more..."); }
                     break;
@@ -230,7 +247,7 @@ namespace Fnaz.Game
 
         void PlayCall()
         {
-            callPlayed = true; callRinging = false; var info = Content.Nights[Mathf.Clamp(night - 1, 0, 4)];
+            callPlayed = true; callRinging = false; if (!customNight) Achievements.AddDistinct("calls", night); var info = Content.Nights[Mathf.Clamp(night - 1, 0, 4)];
             string clip = info.Call; if (customNight) clip = "phone1";
             float len = audio.Voice(clip, 1f); string cap = Content.Caption(clip, info.Caption);
             if (len <= 0f) { hud.Subtitle(cap, 6f); }
@@ -243,7 +260,7 @@ namespace Fnaz.Game
         void EnterLocker(Interactable ia)
         {
             bool seen = false; for (int i = 0; i < 4; i++) if (world.Sees[i] || world.Seen[i] && views[i].Brain.Active) seen = true;
-            hidingUnseen = !seen; hidingIndex = ia.Index; player.HideReturn = player.transform.position;
+            hidingUnseen = !seen; hidingIndex = ia.Index; if (++lockerUses[ia.Index] >= 3) Achievements.Unlock("habit"); player.HideReturn = player.transform.position;
             Transform lk = diner.Lockers[ia.Index]; player.Cc.enabled = false;
             player.transform.position = new Vector3(lk.position.x, 0f, lk.position.z); lockerYaw = lk.eulerAngles.y; player.Yaw = lockerYaw;
             player.Hidden = true; player.HiddenIndex = ia.Index; player.Look(0, 0); state = S.Hiding; audio.Play2D("slam", 0.5f);
@@ -264,7 +281,7 @@ namespace Fnaz.Game
         }
         public void GlassLanded(Vector3 pos)
         {
-            audio.PlayAt("glass", pos, 1f, 1f, 40f); world.Distraction = Perceiver.Map.Nearest(new V2(pos.x, pos.z)); distractT = 9f; hud.ShowToast("They heard that.");
+            Achievements.Unlock("cheers"); audio.PlayAt("glass", pos, 1f, 1f, 40f); world.Distraction = Perceiver.Map.Nearest(new V2(pos.x, pos.z)); distractT = 9f; hud.ShowToast("They heard that.");
         }
 
         // ===== events =====================================================================================
@@ -277,16 +294,16 @@ namespace Fnaz.Game
                 case EventKind.CurtainBreak: diner.Curtains[e.A].Target = 1f; audio.PlayAt("swish", diner.Curtains[e.A].transform.position, 1f, 0.8f, 30f); hud.ShowToast(Content.CurtainNames[e.A] + " flew open!"); break;
                 case EventKind.Released: { var v = views[e.A]; v.Bark(e.A == 0 ? "zayed2" : e.A == 1 ? "bonnie2" : "foxy1"); hud.Static = 0.15f; break; }
                 case EventKind.PowerOut: if (e.A == 0) { audio.Play2D("power", 1f); hud.ShowToast("The power died."); diner.SetPowerOut(true); } else { audio.Play2D("power", 1f); diner.SetDark(true, 0.03f); diner.BreakerLight.enabled = true; hud.ShowToast("Power fault! Reset it at the monitor."); objective = "Hold E at the office monitor, wait, then throw the breaker by Stage C."; } break;
-                case EventKind.BootComplete: audio.Play2D("power", 1f); bootYaw = player.Yaw; falconArmedYaw = true; objective = "Run. Do not look back."; break;
+                case EventKind.BootComplete: Achievements.Unlock("lights"); audio.Play2D("power", 1f); bootYaw = player.Yaw; falconArmedYaw = true; objective = "Run. Do not look back."; break;
                 case EventKind.LightsOut: diner.SetDark(true, 0.1f); diner.GeneratorLight.color = new Color(1f, 0.15f, 0.1f); hud.Flash = 0.6f; hud.FlashColor = Color.black; break;
                 case EventKind.MissionStep:
                     if (e.A == 1) { objective = "Go to the generator room (east hall) and hold E to boot the power."; }
                     if (e.A == 4) { diner.SetDark(true, 0.1f); diner.BreakerLight.enabled = false; objective = "Survive until 6 AM."; }
                     break;
                 case EventKind.FalconSpawn: audio.Play2D("static", 0.5f); hud.Static = 0.5f; hud.ShowToast("Something is behind you."); audio.Play2D("scream", 0.15f, 0.5f); break;
-                case EventKind.FalconVanish: audio.Play2D("swish", 1f, 0.5f); hud.Static = 0.6f; hud.ShowToast("He's gone... for now."); break;
+                case EventKind.FalconVanish: Achievements.Unlock("eyes"); audio.Play2D("swish", 1f, 0.5f); hud.Static = 0.6f; hud.ShowToast("He's gone... for now."); break;
                 case EventKind.FalconReturn: audio.Play2D("heart", 1f); hud.Static = 0.4f; break;
-                case EventKind.DoorKnock: audio.PlayAt("knock", new Vector3(0, 1.4f, -1.2f), 1.1f, 1f, 30f); break;
+                case EventKind.DoorKnock: if (e.A == (int)Who.Falcon) Achievements.Unlock("door"); audio.PlayAt("knock", new Vector3(0, 1.4f, -1.2f), 1.1f, 1f, 30f); break;
                 case EventKind.GoatCheck: audio.PlayAt("slam", diner.Lockers[Mathf.Clamp(e.A, 0, 2)].position, 0.9f, 0.7f, 30f); break;
                 case EventKind.Lost: break;
                 case EventKind.Caught: killer = (Who)e.A; BeginDeath(); break;
@@ -356,6 +373,11 @@ namespace Fnaz.Game
             foreach (var v in views) if (v != null) v.gameObject.SetActive(false);
             diner.SetDark(false); diner.SetPowerOut(false); audio.StopVoice(); hud.ClearSubs();
             if (night < 5 || customNight) Save.UnlockNight(Mathf.Min(5, night + 1));
+            if (dir.Power < 5f) Achievements.Unlock("fumes");
+            if (dir.FaultsFixed >= 3) Achievements.Unlock("tech");
+            if (!customNight && night == 1) Achievements.Unlock("first");
+            if (!customNight && night == 5) { Achievements.Unlock("five"); if (dir.Sanity > 0.5f) Achievements.Unlock("sane"); }
+            if (customNight) { bool all = true; foreach (int lv in custom) if (lv < 20) all = false; if (all) Achievements.Unlock("maxed"); }
         }
         void WonTick(float dt)
         {
@@ -363,6 +385,7 @@ namespace Fnaz.Game
             if (wonT > 5f)
             {
                 if (customNight) { ShowMenu(); return; }
+                if (Demo && night >= 2) { ShowMenu(); return; }
                 if (night < 5) StartNight(night + 1, false);
                 else { // Night 5 survived: the doors unlock. Walk out the front door.
                     state = S.Playing; hud.Fade = 0f; player.Frozen = false; canLeave = true; objective = "Night shift completed. Leave through the front door.";
@@ -383,7 +406,7 @@ namespace Fnaz.Game
                 if (len > 0f) foreach (var c in Content.Chunks(cap, len)) hud.Subtitle(c.Key, c.Value); else hud.Subtitle(cap, 8f);
                 endLen = Mathf.Max(len, 8f) + 3f;
             }
-            if (endingStarted && endT > 2f + endLen && !audio.VoiceBusy) { audio.Voice(Content.EndingFollowUp[1], 1f); endingStarted = false; endT = -100f; Invoke("ShowMenu", 6f); }
+            if (endingStarted && endT > 2f + endLen && !audio.VoiceBusy) { Achievements.Unlock("ending"); audio.Voice(Content.EndingFollowUp[1], 1f); endingStarted = false; endT = -100f; Invoke("ShowMenu", 6f); }
         }
         float endLen;
 
@@ -394,8 +417,9 @@ namespace Fnaz.Game
             hud.Begin();
             switch (state)
             {
-                case S.Menu: hud.Menu(MenuPick, Save.Night() > 1, Save.Night(), Save.Beaten()); hud.Overlays(0.25f, 0f); break;
+                case S.Menu: hud.Menu(MenuPick, Save.Night() > 1, Demo ? Mathf.Min(2, Save.Night()) : Save.Night(), Save.Beaten() && !Demo); hud.Overlays(0.25f, 0f); break;
                 case S.Controls: hud.Controls(() => state = S.Menu); break;
+                case S.Ach: ach.DrawScreen(hud, () => state = S.Menu); hud.Overlays(0.1f, 0f); break;
                 case S.Custom: hud.Custom(custom, () => StartNight(5, true), () => state = S.Menu); break;
                 case S.Card:
                     hud.Card(customNight ? "Custom Night" : Content.NightTitles[Mathf.Clamp(night - 1, 0, 4)], "12 AM"); break;
@@ -413,6 +437,8 @@ namespace Fnaz.Game
                 case S.Pause: hud.Pause(() => { state = resume; Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }, ShowMenu); break;
                 case S.Ending: hud.Overlays(0.3f, 0f); hud.Subtitles(); break;
             }
+            if (Demo && state == S.Menu) hud.Shadow("DEMO", new Rect(hud.W - 260, 40, 220, 70), new GUIStyle(GUI.skin.label) { fontSize = 54, alignment = TextAnchor.MiddleRight, fontStyle = FontStyle.Bold }, new Color(1f, 0.82f, 0.25f));
+            ach.DrawToast(hud);
         }
 
         void MenuPick(string s)
@@ -420,9 +446,10 @@ namespace Fnaz.Game
             switch (s)
             {
                 case "new": Save.Reset(); StartNight(1, false); break;
-                case "continue": StartNight(Save.Night(), false); break;
+                case "continue": StartNight(Demo ? Mathf.Min(2, Save.Night()) : Save.Night(), false); break;
                 case "custom": state = S.Custom; break;
                 case "controls": state = S.Controls; break;
+                case "achievements": ach.ScreenT = 0f; state = S.Ach; break;
                 case "quit": Application.Quit(); break;
             }
         }

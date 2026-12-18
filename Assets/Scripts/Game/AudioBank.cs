@@ -37,6 +37,7 @@ namespace Fnaz.Game
             clips["beep"] = Make("beep", 0.18f, (t, i) => Mathf.Sin(2 * Mathf.PI * 880f * t) * 0.35f * Mathf.Clamp01(1f - t / 0.18f), false);
             clips["ring"] = Make("ring", 2f, (t, i) => ((t % 1f) < 0.4f ? (Mathf.Sin(2 * Mathf.PI * 1400f * t) + Mathf.Sin(2 * Mathf.PI * 1700f * t)) * 0.2f * (Mathf.Sin(2 * Mathf.PI * 22f * t) > 0 ? 1f : 0.3f) : 0f), true);
             clips["chime"] = Make("chime", 1.4f, (t, i) => Mathf.Sin(2 * Mathf.PI * 523f * t) * 0.3f * Mathf.Exp(-t * 3f) + Mathf.Sin(2 * Mathf.PI * 659f * (t > 0.3f ? t - 0.3f : 0f)) * (t > 0.3f ? 0.3f : 0f) * Mathf.Exp(-(t - 0.3f) * 3f), false);
+            clips["ach"] = Make("ach", 1.5f, (t, i) => { float v = 0f; float[] f = { 659.3f, 830.6f, 987.8f, 1318.5f }; for (int k = 0; k < 4; k++) { float tt = t - k * 0.09f; if (tt > 0f) v += Mathf.Sin(2 * Mathf.PI * f[k] * tt) * Mathf.Exp(-tt * 3.2f) * 0.22f + Mathf.Sin(2 * Mathf.PI * f[k] * 2f * tt) * Mathf.Exp(-tt * 6f) * 0.06f; } return v; }, false);
             clips["static"] = Make("static", 1f, (t, i) => (Noise(i) - 0.5f) * 0.5f, true);
             amb.clip = clips["hum"]; amb.Play(); heart.clip = clips["heart"]; heart.Play();
         }
