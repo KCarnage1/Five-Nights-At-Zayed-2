@@ -60,7 +60,7 @@ namespace Fnaz.Game
             {
                 eyePulse += Time.deltaTime * (Brain.State == BState.Chasing ? 14f : 5f);
                 float k = 0.6f + 0.4f * Mathf.Sin(eyePulse);
-                Body.EyeMat.SetColor("_EmissionColor", new Color(0.95f, 0.1f, 0.45f) * (2f + 4f * k));
+                Body.EyeMat.SetColor("_EmissionColor", new Color(1f, 0.55f, 0.08f) * (2f + 4f * k));
                 if (Body.EyeLight != null) Body.EyeLight.intensity = 0.7f + k * 1.4f;
             }
 

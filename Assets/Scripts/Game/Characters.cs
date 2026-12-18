@@ -37,9 +37,10 @@ namespace Fnaz.Game
             for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
             {
                 Color c = baseCol; float u = x / (float)N, v = y / (float)N;
-                float cheekL = Mathf.Clamp01(1f - Vector2.Distance(new Vector2(u, v), new Vector2(0.27f, 0.42f)) * 9f);
-                float cheekR = Mathf.Clamp01(1f - Vector2.Distance(new Vector2(u, v), new Vector2(0.73f, 0.42f)) * 9f);
-                c = Color.Lerp(c, new Color(0.75f, 0.25f, 0.55f), Mathf.Max(cheekL, cheekR) * 0.9f);
+                // falcon "malar stripes": dark teardrop streaks running down from each eye
+                float sL = Mathf.Clamp01(1f - (Mathf.Abs(u - 0.30f) * 14f + Mathf.Max(0f, v - 0.62f) * 3f + Mathf.Max(0f, 0.30f - v) * 6f));
+                float sR = Mathf.Clamp01(1f - (Mathf.Abs(u - 0.70f) * 14f + Mathf.Max(0f, v - 0.62f) * 3f + Mathf.Max(0f, 0.30f - v) * 6f));
+                c = Color.Lerp(c, new Color(0.18f, 0.11f, 0.07f), Mathf.Max(sL, sR) * 0.95f);
                 if (grin)
                 {
                     // wide curved grin with teeth ticks
@@ -147,12 +148,12 @@ namespace Fnaz.Game
         // --- The Falcon (Night 5): tall, spindly, grinning --------------------------------------------
         public static Built Falcon(Transform parent)
         {
-            var body = Mats.Lit(new Color(0.12f, 0.1f, 0.12f), 0.35f, 0.2f);
-            var cream = Mats.Lit(new Color(0.93f, 0.9f, 0.8f), 0.3f);
-            var stripe = Mats.Lit(new Color(0.22f, 0.16f, 0.12f), 0.2f);
+            var body = Mats.Lit(new Color(0.2f, 0.13f, 0.08f), 0.3f, 0.1f);       // dark brown back feathers
+            var cream = Mats.Lit(new Color(0.88f, 0.8f, 0.62f), 0.3f);            // barred cream underside
+            var stripe = Mats.Lit(new Color(0.34f, 0.22f, 0.12f), 0.2f);
             var b = Humanoid("Falcon", new Spec { Hip = 1.35f, Torso = 0.8f, Neck = 0.45f, Upper = 0.75f, Lower = 0.8f, Thick = 0.36f, ArmUpper = 0.78f, ArmLower = 0.85f, Spindly = true }, parent, body, cream);
-            // chest buttons
-            for (int i = 0; i < 3; i++) Prim.Sphere("Button" + i, b.Sk.Spine, new Vector3(0, 0.55f - i * 0.16f, 0.17f), Vector3.one * 0.07f, cream);
+            // barred chest: cream bars across the dark breast, like a peregrine
+            for (int i = 0; i < 5; i++) Prim.Cube("Bar" + i, b.Sk.Spine, new Vector3(0, 0.66f - i * 0.12f, 0.1f), new Vector3(0.4f, 0.04f, 0.2f), cream);
             // feather spikes along the forearms and a tail fan
             for (int i = 0; i < 4; i++)
             {
@@ -162,21 +163,21 @@ namespace Fnaz.Game
             var tail = Prim.Pivot("Tail", b.Sk.Hips, new Vector3(0, -0.1f, -0.15f)); b.Sk.Tail = tail;
             for (int i = -2; i <= 2; i++) Prim.Cube("TailF" + i, tail, new Vector3(i * 0.07f, -0.15f, -0.1f), new Vector3(0.05f, 0.5f, 0.015f), stripe).transform.localRotation = Quaternion.Euler(20, i * 9f, 0);
             // white mask head
-            var mask = Mats.Lit(new Color(0.97f, 0.96f, 0.93f), 0.55f);
+            var mask = Mats.Lit(new Color(0.9f, 0.82f, 0.64f), 0.45f);
             Prim.Sphere("Mask", b.Sk.Head, new Vector3(0, 0.2f, 0), new Vector3(0.42f, 0.5f, 0.4f), mask);
             Prim.Cube("Brow", b.Sk.Head, new Vector3(0, 0.32f, 0.17f), new Vector3(0.34f, 0.035f, 0.05f), body);
             // painted cheek marks and grin on a face quad
             var q = GameObject.CreatePrimitive(PrimitiveType.Quad); q.name = "Grin"; Object.Destroy(q.GetComponent<Collider>());
             q.transform.SetParent(b.Sk.Head, false); q.transform.localPosition = new Vector3(0, 0.15f, 0.185f);
             q.transform.localScale = new Vector3(0.36f, 0.36f, 1f); q.transform.localRotation = Quaternion.Euler(0, 180, 0);
-            var gm = Mats.Tex(MaskTexture(new Color(0.97f, 0.96f, 0.93f), true), 0.5f); gm.EnableKeyword("_ALPHATEST_ON"); q.GetComponent<Renderer>().sharedMaterial = gm;
+            var gm = Mats.Tex(MaskTexture(new Color(0.9f, 0.82f, 0.64f), true), 0.5f); gm.EnableKeyword("_ALPHATEST_ON"); q.GetComponent<Renderer>().sharedMaterial = gm;
             b.FaceQuad = q.transform;
             // curved falcon beak: upper fixed, lower jaw hinged
             Prim.Cube("BeakUpper", b.Sk.Head, new Vector3(0, 0.1f, 0.22f), new Vector3(0.1f, 0.07f, 0.16f), stripe).transform.localRotation = Quaternion.Euler(20, 0, 0);
             b.Sk.Jaw = Prim.Pivot("Jaw", b.Sk.Head, new Vector3(0, 0.05f, 0.18f));
             Prim.Cube("BeakLower", b.Sk.Jaw, new Vector3(0, -0.02f, 0.04f), new Vector3(0.08f, 0.04f, 0.12f), stripe);
             // eyes: glowing, angry, tilted
-            b.EyeMat = Mats.Emissive(new Color(0.9f, 0.15f, 0.5f), 3f);
+            b.EyeMat = Mats.Emissive(new Color(1f, 0.55f, 0.08f), 3f);
             var eyes = new Renderer[2];
             for (int i = 0; i < 2; i++)
             {
@@ -186,7 +187,7 @@ namespace Fnaz.Game
             }
             b.Eyes = eyes;
             var el = new GameObject("EyeLight"); el.transform.SetParent(b.Sk.Head, false); el.transform.localPosition = new Vector3(0, 0.26f, 0.3f);
-            b.EyeLight = el.AddComponent<Light>(); b.EyeLight.type = LightType.Point; b.EyeLight.color = new Color(0.9f, 0.15f, 0.5f); b.EyeLight.range = 4f; b.EyeLight.intensity = 0.9f;
+            b.EyeLight = el.AddComponent<Light>(); b.EyeLight.type = LightType.Point; b.EyeLight.color = new Color(1f, 0.55f, 0.1f); b.EyeLight.range = 4f; b.EyeLight.intensity = 0.9f;
             b.Anim.MaxHeadYaw = 100;
             return b;
         }
