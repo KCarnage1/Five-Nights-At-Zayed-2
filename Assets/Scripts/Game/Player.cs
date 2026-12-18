@@ -80,9 +80,15 @@ namespace Fnaz.Game
         {
             Looking = null;
             if (Frozen) return null;
-            RaycastHit h;
-            if (Physics.Raycast(Cam.transform.position, Cam.transform.forward, out h, 2.8f, ~(1 << 2), QueryTriggerInteraction.Collide))
-            { var ia = h.collider.GetComponentInParent<Interactable>(); if (ia != null && !ia.Taken) Looking = ia; }
+            // nearest interactable along the ray; trigger volumes without an Interactable (table hide zones) never block it
+            var hits = Physics.RaycastAll(Cam.transform.position, Cam.transform.forward, 2.8f, ~(1 << 2), QueryTriggerInteraction.Collide);
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            foreach (var h in hits)
+            {
+                var ia = h.collider.GetComponentInParent<Interactable>();
+                if (ia != null && !ia.Taken) { Looking = ia; break; }
+                if (!h.collider.isTrigger) break;       // a solid wall or prop is in the way
+            }
             return Looking;
         }
 
