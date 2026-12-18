@@ -11,6 +11,7 @@ namespace Fnaz.Game
         GUIStyle big, mid, small, center, btn, title;
         public float Scale = 1f;
         public float Fade, Flash, Static, Dread;   // screen effects 0..1
+        public float Letterbox;                     // 0..1: cinematic bars for cutscenes
         public Color FlashColor = Color.white;
         readonly Queue<KeyValuePair<string, float>> subs = new Queue<KeyValuePair<string, float>>();
         string subText = ""; float subLeft;
@@ -88,6 +89,7 @@ namespace Fnaz.Game
             if (sanityShake > 0.2f) Rect(new Rect(0, 0, w, H), new Color(0.5f, 0f, 0f, (sanityShake - 0.2f) * 0.25f));
             if (Flash > 0f) Rect(new Rect(0, 0, w, H), new Color(FlashColor.r, FlashColor.g, FlashColor.b, Flash));
             if (Fade > 0f) Rect(new Rect(0, 0, w, H), new Color(0, 0, 0, Fade));
+            if (Letterbox > 0.001f) { float bh = 118f * Letterbox; Rect(new Rect(0, 0, w, bh), Color.black); Rect(new Rect(0, H - bh, w, bh), Color.black); }
         }
 
         public void Crosshair(bool active)

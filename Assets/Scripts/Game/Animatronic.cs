@@ -10,6 +10,8 @@ namespace Fnaz.Game
         public Transform LookAt; public bool Frozen; public Diner Diner;
         /// <summary>When true the jumpscare director positions this body; the brain no longer drives it.</summary>
         public bool Scripted;
+        /// <summary>Cutscenes can pin a mood regardless of what the brain is doing.</summary>
+        public Mood? ForceMood;
         string[] barks; float barkT;
         Vector3 vel; float yaw; float eyePulse;
         public string[] Barks { set { barks = value; } }
@@ -36,7 +38,7 @@ namespace Fnaz.Game
 
             // facing
             Vector2 f = new Vector2(Brain.Face.X, Brain.Face.Z);
-            float wantYaw = onStage ? 0f : (f.sqrMagnitude > 0.0001f ? Mathf.Atan2(f.x, f.y) * Mathf.Rad2Deg : yaw);
+            float wantYaw = onStage ? 180f : (f.sqrMagnitude > 0.0001f ? Mathf.Atan2(f.x, f.y) * Mathf.Rad2Deg : yaw);
             if (Id == Brain.Id && Id != Who.Falcon && (Brain.State == BState.Chasing || Brain.State == BState.Lunging) && LookAt != null)
             { Vector3 d = LookAt.position - transform.position; wantYaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg; }
             yaw = Mathf.LerpAngle(yaw, wantYaw, 1f - Mathf.Exp(-8f * Time.deltaTime));
@@ -53,6 +55,7 @@ namespace Fnaz.Game
                 case BState.AtDoor: case BState.Searching: m = Mood.Search; break;
             }
             if (Frozen && Id == Who.Camel && !onStage) m = Mood.Frozen;
+            if (ForceMood.HasValue) m = ForceMood.Value;
             Body.Anim.Speed = Brain.SpeedNow; Body.Anim.Play(m); Body.Anim.LookTarget = onStage || m == Mood.Frozen || m == Mood.Lunge || m == Mood.Hunt ? LookAt : null;
 
             // falcon: eyes burn brighter the closer and faster he is

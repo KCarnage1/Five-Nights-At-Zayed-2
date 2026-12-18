@@ -7,7 +7,7 @@ namespace Fnaz.Game
     /// <summary>Top-level game: menus, nights, interactions, jumpscares, monitor, ending. One MonoBehaviour owns the loop.</summary>
     public sealed class GameFlow : MonoBehaviour
     {
-        enum S { Menu, Controls, Custom, Card, Playing, Monitor, Hiding, Dead, Won, Pause, Ending, Ach }
+        enum S { Menu, Controls, Custom, Card, Playing, Monitor, Hiding, Dead, Won, Pause, Ending, Ach, Cutscene }
         S state = S.Menu, resume = S.Playing;
 
 #if FNAZ_DEMO
@@ -16,6 +16,8 @@ namespace Fnaz.Game
         public const bool Demo = false;
 #endif
         AchUi ach; readonly int[] lockerUses = new int[3]; bool prevExhausted; float tableT; bool campAwarded;
+        // cutscene state: a scripted step function runs for a duration, the player cannot move, Space skips
+        float csT, csDur, csFov; System.Action<float> csStep; System.Action csEnd; string csName = ""; Quaternion csRot0; Vector3 csPos0;
         Hud hud; AudioBank audio; Diner diner; Player player; Director dir; readonly World world = new World();
         readonly AnimatronicView[] views = new AnimatronicView[4];
         Camera menuCam, monCam; RenderTexture rt;
@@ -97,8 +99,9 @@ namespace Fnaz.Game
             {
                 case S.Menu: MenuCamTick(dt); break;
                 case S.Card:
-                    cardT += dt; if (cardT > 3.2f) { state = S.Playing; hud.Fade = 0f; Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; audio.Play2D("chime", 0.5f); }
+                    cardT += dt; if (cardT > 3.2f) { hud.Fade = 0f; Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; audio.Play2D("chime", 0.5f); StartNightIntro(); }
                     break;
+                case S.Cutscene: CutsceneTick(dt); break;
                 case S.Playing: case S.Hiding: PlayTick(dt); break;
                 case S.Monitor: MonitorTick(dt); break;
                 case S.Dead: DeadTick(dt); break;
@@ -142,6 +145,71 @@ namespace Fnaz.Game
             if (menuFalcon != null) { bool show = (orbit % 13f) > 8.4f && (orbit % 13f) < 8.95f; foreach (var r in menuFalcon.Root.GetComponentsInChildren<Renderer>(true)) r.enabled = show; if (menuFalcon.EyeLight != null) menuFalcon.EyeLight.enabled = show; }
             audio.SetFear(0.18f + 0.1f * Mathf.Sin(orbit * 0.5f), 1f);
         }
+        // ===== cutscenes ===================================================================================
+        void StartCutscene(string name, float duration, System.Action<float> step, System.Action onEnd)
+        {
+            csName = name; csDur = duration; csT = 0f; csStep = step; csEnd = onEnd; csRot0 = player.Cam.transform.rotation; csPos0 = player.Cam.transform.position; csFov = player.Cam.fieldOfView;
+            player.Frozen = true; state = S.Cutscene; Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false;
+        }
+
+        void CutsceneTick(float dt)
+        {
+            csT += dt; hud.Letterbox = Mathf.Lerp(hud.Letterbox, (csT < csDur - 0.5f) ? 1f : 0f, 1f - Mathf.Exp(-9f * dt));
+            if (csStep != null) csStep(csT);
+            audio.SetFear(Mathf.Max(fearNow, 0.4f), dir != null && dir.Dark ? 0.4f : 1f);
+            if ((Input.GetKeyDown(KeyCode.Space) && csT > 0.8f) || csT >= csDur) EndCutscene();
+        }
+
+        void EndCutscene()
+        {
+            // hand the camera back to the player exactly where the scene left it, so nothing snaps
+            Vector3 f = player.Cam.transform.forward; player.Yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
+            float pit = player.Cam.transform.eulerAngles.x; if (pit > 180f) pit -= 360f; player.Pitch = Mathf.Clamp(pit, -80f, 80f);
+            player.transform.rotation = Quaternion.Euler(0, player.Yaw, 0); player.Cam.transform.localRotation = Quaternion.Euler(player.Pitch, 0, 0);
+            player.Cam.fieldOfView = 72f; player.Frozen = false; hud.Letterbox = 0f; hud.ClearSubs(); state = S.Playing;
+            var end = csEnd; csEnd = null; csStep = null; if (end != null) end();
+        }
+
+        /// <summary>A short establishing move at the start of every night: down the aisle past the stages, then back to the desk.</summary>
+        void StartNightIntro()
+        {
+            Vector3 a = new Vector3(0, 1.7f, -1.0f), b = new Vector3(0, 1.62f, -6.2f); var look0 = new Vector3(0, 2.2f, 14.5f); var look1 = new Vector3(0, 1.3f, -1.5f);
+            string sub = customNight ? "Custom Night" : Content.NightTitles[Mathf.Clamp(night - 1, 0, 4)];
+            hud.Subtitle(sub + "   -   12 AM", 3.2f);
+            StartCutscene("nightIntro", 3.4f, t =>
+            {
+                float u = Ease.InOutSine(t / 3.2f); var cam = player.Cam.transform;
+                cam.position = Vector3.Lerp(a, b, u) + new Vector3(Mathf.Sin(t * 0.7f) * 0.15f, Mathf.Sin(t * 1.3f) * 0.02f, 0);
+                cam.rotation = Quaternion.LookRotation(Vector3.Lerp(look0, look1, Ease.InOutSine(Mathf.Clamp01((t - 1.0f) / 2.0f))) - cam.position);
+                player.Cam.fieldOfView = Mathf.Lerp(62f, 72f, u);
+            }, null);
+        }
+
+        /// <summary>
+        /// Night 5, the Falcon's entrance. The generator has just booted and the lights are out. The game stops, the camera is
+        /// dragged around toward the thing behind you, his eyes ignite, he grins, and the chase begins.
+        /// </summary>
+        void StartFalconEntrance()
+        {
+            var fv = views[(int)Who.Falcon]; fv.ForceMood = Mood.Stalk; dir.SetFlash(false); player.SetFlash(false, 0f);
+            Vector3 fp = new Vector3(dir.Falcon.Pos.X, 0f, dir.Falcon.Pos.Z); bool voiced = false, stung = false;
+            hud.Static = 0.5f; audio.Play2D("static", 0.5f);
+            StartCutscene("falconEntrance", 5.4f, t =>
+            {
+                var cam = player.Cam.transform; Vector3 head = fv.transform.position + Vector3.up * 2.45f;
+                Quaternion toF = Quaternion.LookRotation(head - cam.position);
+                // 0.5 - 2.0 s: your head is pulled around, slowly, to look behind you
+                cam.rotation = Quaternion.Slerp(csRot0, toF, Ease.InOutSine(Mathf.Clamp01((t - 0.5f) / 1.5f)));
+                // 2.0 - 4.2 s: a creeping push-in on his face
+                player.Cam.fieldOfView = Mathf.Lerp(csFov, 46f, Ease.InOutSine(Mathf.Clamp01((t - 2.0f) / 2.2f)));
+                fv.LookAt = cam; fv.Body.Anim.LookTarget = cam;
+                float shake = t > 2.0f ? (t - 2.0f) * 0.012f : 0f; cam.position = csPos0 + new Vector3(Mathf.Sin(t * 31f), Mathf.Cos(t * 27f), 0) * shake;
+                if (t > 1.9f && !voiced) { voiced = true; fv.Bark("falcon_guard"); hud.Subtitle("It be the night guard!", 2.6f); }
+                if (t > 4.3f && !stung) { stung = true; audio.Play2D("scream", 0.35f, 0.5f); audio.Play2D("slam", 0.9f, 0.6f); hud.Flash = 0.5f; hud.FlashColor = Color.white; hud.Static = 0.7f; fv.ForceMood = Mood.Hunt; }
+                if (t < 2f) fearNow = t / 2f; else fearNow = 1f;
+            }, () => { fv.ForceMood = null; objective = "Run. Do not look into his eyes."; hud.ShowToast("RUN"); });
+        }
+
         void PlayTick(float dt)
         {
             if (Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.Escape)) { resume = state; state = S.Pause; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; return; }
@@ -300,7 +368,7 @@ namespace Fnaz.Game
                     if (e.A == 1) { objective = "Go to the generator room (east hall) and hold E to boot the power."; }
                     if (e.A == 4) { diner.SetDark(true, 0.1f); diner.BreakerLight.enabled = false; objective = "Survive until 6 AM."; }
                     break;
-                case EventKind.FalconSpawn: audio.Play2D("static", 0.5f); hud.Static = 0.5f; hud.ShowToast("Something is behind you."); audio.Play2D("scream", 0.15f, 0.5f); break;
+                case EventKind.FalconSpawn: StartFalconEntrance(); break;
                 case EventKind.FalconVanish: Achievements.Unlock("eyes"); audio.Play2D("swish", 1f, 0.5f); hud.Static = 0.6f; hud.ShowToast("He's gone... for now."); break;
                 case EventKind.FalconReturn: audio.Play2D("heart", 1f); hud.Static = 0.4f; break;
                 case EventKind.DoorKnock: if (e.A == (int)Who.Falcon) Achievements.Unlock("door"); audio.PlayAt("knock", new Vector3(0, 1.4f, -1.2f), 1.1f, 1f, 30f); break;
@@ -351,6 +419,7 @@ namespace Fnaz.Game
         // ===== death / win / ending ==========================================================================
         void BeginDeath()
         {
+            hud.Letterbox = 0f;
             state = S.Dead; deadT = 0f; player.Frozen = true; monCam.enabled = false; Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
             var v = views[(int)killer]; v.Scripted = true; audio.Play2D("scream", 1f, killer == Who.Falcon ? 0.7f : 1f); hud.Flash = 1f; hud.FlashColor = Color.white; v.Bark(killer == Who.Camel ? "zayed7" : killer == Who.Cat ? "bonnie4" : killer == Who.Goat ? "foxy4" : "falcon_guard");
             if (player.Hidden) { player.Hidden = false; player.Cc.enabled = true; }
@@ -436,6 +505,7 @@ namespace Fnaz.Game
                 case S.Won: hud.Card("6 AM", customNight ? "You survived the custom night." : Content.NightTitles[Mathf.Clamp(night - 1, 0, 4)] + " complete.", Mathf.Clamp01(wonT / 1.5f)); break;
                 case S.Pause: hud.Pause(() => { state = resume; Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }, ShowMenu); break;
                 case S.Ending: hud.Overlays(0.3f, 0f); hud.Subtitles(); break;
+                case S.Cutscene: hud.Subtitles(); hud.Overlays(fearNow, 0f); if (csT > 0.8f && csT < csDur - 0.6f) hud.Shadow("[Space] skip", new Rect(hud.W - 330, Hud.H - 62, 300, 30), new GUIStyle(GUI.skin.label) { fontSize = 20, alignment = TextAnchor.MiddleRight }, new Color(1, 1, 1, 0.55f)); break;
             }
             if (Demo && state == S.Menu) hud.Shadow("DEMO", new Rect(hud.W - 260, 40, 220, 70), new GUIStyle(GUI.skin.label) { fontSize = 54, alignment = TextAnchor.MiddleRight, fontStyle = FontStyle.Bold }, new Color(1f, 0.82f, 0.25f));
             ach.DrawToast(hud);
