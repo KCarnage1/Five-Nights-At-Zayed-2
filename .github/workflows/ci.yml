@@ -1,0 +1,13 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  core-and-compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '8.0.x' }
+      - name: AI core tests and bot simulations
+        run: dotnet run -c Release --project tools/check/Core
+      - name: Compile-check the Unity scripts against Unity reference assemblies
+        run: dotnet build tools/check/Unity

@@ -1,0 +1,7 @@
+{
+  "name": "Fnaz.Editor",
+  "rootNamespace": "Fnaz.EditorTools",
+  "references": [ "Fnaz.Game", "Fnaz.Core" ],
+  "includePlatforms": [ "Editor" ],
+  "autoReferenced": true
+}
