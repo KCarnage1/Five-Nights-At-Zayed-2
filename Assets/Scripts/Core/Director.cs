@@ -30,6 +30,7 @@ namespace Fnaz.Core
     }
 
     public enum Mission { None, GoToGenerator, Booting, Dark }
+    public enum Fault { None, NeedReset, Resetting, NeedBreaker }
 
     /// <summary>
     /// Owns one night: the clock, power, curtains, the four brains and the Night 5 mission.
@@ -50,6 +51,13 @@ namespace Fnaz.Core
         public Who KilledBy;
         public Mission Phase = Mission.None;
         public float BootProgress;
+        // Night 5 hourly power fault: engage the reset at the office monitor, wait, then throw the breaker by the main stage.
+        public Fault PowerFault = Fault.None;
+        public const float ResetHold = 3f, ResetWait = 21f;
+        public float ResetProgress, ResetTimer;
+        public int FaultsFixed;
+        public float Sanity = 1f, Stationary;
+        int lastNode = -1;
         public const float BootSeconds = 5f;
         bool falconSpawned; float falconWait;
         int lastHour;
@@ -75,8 +83,8 @@ namespace Fnaz.Core
         // ---- player actions -------------------------------------------------
         public void SetCurtain(int i, bool closed) { Curtains[i].Closed = closed; if (closed) Curtains[i].Pressure = Math.Min(Curtains[i].Pressure, 0.999f); }
         public void Tighten(int i) { var c = Curtains[i]; c.Pressure = 0f; c.Knock1 = c.Knock2 = false; }
-        public void SetDoor(bool closed) { DoorClosed = closed && !PowerOut; }
-        public void SetMonitor(bool up) { MonitorUp = up && !PowerOut; }
+        public void SetDoor(bool closed) { DoorClosed = closed && !PowerOut && PowerFault == Fault.None; }
+        public void SetMonitor(bool up) { MonitorUp = up && !PowerOut && PowerFault == Fault.None; }
         public void SetFlash(bool on) { FlashOn = on && Battery > 0f; }
 
         /// <summary>Night 5: hold at the generator. Returns true when the boot completes.</summary>
@@ -95,6 +103,24 @@ namespace Fnaz.Core
             }
             return false;
         }
+        /// <summary>Hold at the office monitor. Returns true when the reset engages.</summary>
+        public bool EngageReset(float dt)
+        {
+            if (PowerFault != Fault.NeedReset && PowerFault != Fault.Resetting) return false;
+            ResetProgress += dt / ResetHold;
+            if (ResetProgress >= 1f) { PowerFault = Fault.NeedBreaker; ResetTimer = ResetWait; ResetProgress = 0f; Events.Add(new GameEvent(EventKind.MissionStep, 3)); return true; }
+            PowerFault = Fault.Resetting; return false;
+        }
+        public void ReleaseReset() { if (PowerFault == Fault.Resetting) { PowerFault = Fault.NeedReset; ResetProgress = 0f; } }
+        /// <summary>Throw the breaker. Only works once the reset timer has run out.</summary>
+        public bool ThrowBreaker()
+        {
+            if (PowerFault != Fault.NeedBreaker || ResetTimer > 0f) return false;
+            PowerFault = Fault.None; FaultsFixed++; Sanity = Math.Min(1f, Sanity + 0.35f); Events.Add(new GameEvent(EventKind.MissionStep, 4));
+            return true;
+        }
+        public bool FaultActive { get { return PowerFault != Fault.None; } }
+
         public void CancelBoot() { if (Phase == Mission.Booting) { Phase = Mission.GoToGenerator; BootProgress = Math.Max(0f, BootProgress - 0.2f); } }
 
         // ---- simulation -----------------------------------------------------
@@ -110,6 +136,11 @@ namespace Fnaz.Core
             if (Cfg.Levels[(int)Who.Falcon] > 0 && Phase == Mission.None && Elapsed > 30f)
             { Phase = Mission.GoToGenerator; Events.Add(new GameEvent(EventKind.MissionStep, 1)); }
 
+            // Night 5: a power fault strikes at the start of every hour after the boot.
+            if (Phase == Mission.Dark && Hour > FaultHour() && PowerFault == Fault.None && Hour < Hours)
+            { FaultHour(Hour); PowerFault = Fault.NeedReset; ResetProgress = 0f; DoorClosed = false; MonitorUp = false; Events.Add(new GameEvent(EventKind.PowerOut, 1)); }
+            if (PowerFault == Fault.NeedBreaker && ResetTimer > 0f) ResetTimer = Math.Max(0f, ResetTimer - dt);
+            UpdateSanity(dt, w);
             UpdatePowerAndBattery(dt, w);
             UpdateNoise(dt, w);
             w.Noise = Noise; w.DoorClosed = DoorClosed; w.Flash = FlashOn; w.PowerOn = !PowerOut;
@@ -133,6 +164,25 @@ namespace Fnaz.Core
                 if (Events[i].Kind == EventKind.Caught) { Dead = true; KilledBy = (Who)Events[i].A; return; }
 
             if (Elapsed >= Hours * Cfg.HourSeconds) { Won = true; Events.Add(new GameEvent(EventKind.NightWon)); }
+        }
+
+        int faultHourSeen = 0;
+        int FaultHour(int set = -1) { if (set >= 0) faultHourSeen = set; return faultHourSeen; }
+
+        /// <summary>Staying put in the dark drains sanity; moving and fixing the power restores it. Camping also draws the Cat.</summary>
+        void UpdateSanity(float dt, World w)
+        {
+            if (w.PlayerNode == lastNode && w.Hiding < 0 && !w.Moving) Stationary += dt; else { Stationary = 0f; lastNode = w.PlayerNode; }
+            if (Dark)
+            {
+                float drain = (Stationary > 8f ? 0.012f : 0f) + (PowerFault != Fault.None ? 0.004f : 0f);
+                Sanity = AiMath.Clamp01(Sanity - drain * dt + (w.Moving ? 0.003f * dt : 0f));
+            }
+            // anti-camping: after half a minute in one spot the Cat is drawn straight to you
+            if (Stationary > 30f && Brains[(int)Who.Cat].Level > 0 && Brains[(int)Who.Cat].State != BState.OnStage)
+            { ((CatBrain)Brains[(int)Who.Cat]).Lure(w.InOffice ? DinerMap.Entry : w.PlayerNode); }
+            else if (Stationary > 30f && Brains[(int)Who.Cat].State == BState.OnStage && Brains[(int)Who.Cat].Level > 0)
+            { Brains[(int)Who.Cat].Release(Events); Stationary = 20f; }
         }
 
         void UpdatePowerAndBattery(float dt, World w)

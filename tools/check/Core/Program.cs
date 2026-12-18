@@ -23,6 +23,11 @@ static class Program
         float dt = 0.05f;
         while (!d.Dead && !d.Won && d.Elapsed < 600)
         {
+            if (smart)
+            {
+                bool atDoor = ((int)(d.Elapsed / 12f)) % 2 == 1;   // shuffle every 12 s, like a player doing chores
+                w.PlayerNode = atDoor ? DinerMap.Entry : DinerMap.Office; w.PlayerPos = d.Map.Pos[w.PlayerNode]; w.InOffice = !atDoor; w.Moving = atDoor;
+            }
             // smart bot: tighten any curtain nearing break, close the door when a chaser is near, stay put
             if (smart)
             {
@@ -103,6 +108,21 @@ static class Program
         d5.SetDoor(true); w5.LookedBehind = true;
         float surv = 0; while (!d5.Dead && surv < 60) { d5.Tick(0.05f, w5); surv += 0.05f; d5.SetDoor(true); w5.EyeContact = false; w5.Hiding = -1; }
         Check(!d5.Dead, "a shut office door holds the falcon back for a minute");
+
+        // --- night 5 power fault loop ---
+        var cf = NightConfig.ForNight(5); cf.Levels[0] = cf.Levels[1] = cf.Levels[2] = 0;
+        var d6 = new Director(cf, 5); var w6 = NewWorld(d6.Map);
+        d6.Brains[3].Level = 0;
+        for (int i = 0; i < 700; i++) d6.Tick(0.05f, w6);
+        for (int i = 0; i < 200; i++) d6.Boot(0.05f);
+        for (int i = 0; i < 1300; i++) d6.Tick(0.05f, w6);   // into hour 1+
+        Check(d6.PowerFault == Fault.NeedReset, "a power fault strikes after the boot");
+        d6.SetDoor(true); Check(!d6.DoorClosed, "the door cannot be shut during a fault");
+        for (int i = 0; i < 100; i++) d6.EngageReset(0.05f);
+        Check(d6.PowerFault == Fault.NeedBreaker, "holding the monitor engages the reset");
+        Check(!d6.ThrowBreaker(), "the breaker does nothing before the reset timer ends");
+        for (int i = 0; i < 500; i++) d6.Tick(0.05f, w6);
+        Check(d6.ThrowBreaker() && d6.PowerFault == Fault.None, "after the timer the breaker clears the fault");
 
         // --- goat memory ---
         var g = new Director(NightConfig.ForNight(4), 21); var gw = new World(); gw.PlayerPos = new V2(-19, 7);

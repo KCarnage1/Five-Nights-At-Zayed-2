@@ -115,7 +115,9 @@ namespace Fnaz.Core
 
         protected bool TryCatch(World w, List<GameEvent> ev, float radius)
         {
-            if (Protected(w) || !WithinReach(w, radius)) return false;
+            if (Protected(w)) return false;
+            if (w.UnderTable) radius = Math.Max(radius, 2.2f);   // they bump into a table-hider
+            if (!WithinReach(w, radius)) return false;
             State = BState.Gone; ev.Add(new GameEvent(EventKind.Caught, (int)Id));
             return true;
         }
@@ -157,6 +159,7 @@ namespace Fnaz.Core
     public sealed class CatBrain : Brain
     {
         int lured = -1;
+        public void Lure(int node) { lured = node; }
         public CatBrain(DinerMap m, IRng r) : base(Who.Cat, m, r, DinerMap.StageB) { State = BState.OnStage; }
 
         public override void Tick(float dt, World w, List<GameEvent> ev)

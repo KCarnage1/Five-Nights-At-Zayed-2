@@ -93,6 +93,8 @@ namespace Fnaz.Core
         public int Hiding = -1;
         /// <summary>True if nobody was watching when the player ducked in.</summary>
         public bool HidingUnseen = true;
+        /// <summary>Crouched under a dining table: hidden unless something walks right up to you.</summary>
+        public bool UnderTable;
         public bool LookedBehind;
         public bool[] Seen = new bool[(int)Who.Count];       // animatronic is inside the player's view
         public bool[] Sees = new bool[(int)Who.Count];       // animatronic has line of sight to the player

@@ -1,0 +1,6 @@
+{
+  "name": "Fnaz.Game",
+  "rootNamespace": "Fnaz.Game",
+  "references": [ "Fnaz.Core" ],
+  "autoReferenced": true
+}
