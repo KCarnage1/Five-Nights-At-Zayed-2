@@ -268,6 +268,14 @@ def falcon():
     tl = W(j, 'Tail')
     for i in range(-3, 4):
         part(sphere(f"TailF{i}", tl + V((i * .06, .12, -.14)), .5, brown if i % 2 else cream, None, 18, 10, 0, (.025, .035, .30), (math.radians(-14), 0, i * math.radians(7))), j['Tail'])
+    # --- the grin: a wide, upturned smile of small teeth across the face under the beak (the only expression he has)
+    pts = []
+    for i in range(13):
+        x = (i - 6) / 6 * .17; pts.append(hc + V((x, -.215 - (1 - (x / .17) ** 2) * .09, -.15 + (x / .17) ** 2 * .08)))
+    for a, b in zip(pts, pts[1:]): part(limb("Grin", a, b, .0085, .0085, mouth, rings=1, seg=8), j['Head'])
+    for i, pt in enumerate(pts):
+        if i % 1 == 0: part(cone(f"GrinTooth{i}", pt + V((0, -.004, .0)), .0095, .002, .045, bone, None, 6, (math.pi, 0, 0)), j['Head']); part(cone(f"GrinToothL{i}", pt + V((0, -.004, -.012)), .008, .002, .035, bone, None, 6, (0, 0, 0)), j['Head'])
+    for s2 in (-1, 1): part(sphere(f"GrinCorner{s2}", pts[0 if s2 < 0 else -1] + V((0, -.004, .012)), .5, mouth, None, 10, 6, 0, (.012, .01, .012)), j['Head'])
     fur_detail(("FalconBrown", "FalconDark", "FalconCream"), 0.010, 0.035)
     return j
 

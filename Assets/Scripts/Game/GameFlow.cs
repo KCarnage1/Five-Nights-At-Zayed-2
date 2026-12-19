@@ -189,22 +189,32 @@ namespace Fnaz.Game
         /// </summary>
         void StartFalconEntrance()
         {
-            var fv = views[(int)Who.Falcon]; fv.ForceMood = Mood.Stalk; dir.SetFlash(false); player.SetFlash(false, 0f);
-            Vector3 fp = new Vector3(dir.Falcon.Pos.X, 0f, dir.Falcon.Pos.Z); bool voiced = false, stung = false;
+            var fv = views[(int)Who.Falcon]; fv.ForceMood = Mood.Idle; dir.SetFlash(false); player.SetFlash(false, 0f);
+            bool voiced = false, stung = false, tilted = false, lunged = false, rose = false;
             hud.Static = 0.5f; audio.Play2D("static", 0.5f);
-            StartCutscene("falconEntrance", 5.4f, t =>
+            // Beats (seconds):  0-0.9 dead silence, the lights are out   |  0.9-3.0 your head is pulled around, slowly   |  3.0-4.4 vertigo push-in, he tilts his head
+            // 4.4 he raises his arms and his eyes ignite   |  5.2 the voice and the grin   |  6.0 lunge  |  7.2 the chase begins
+            StartCutscene("falconEntrance", 7.4f, t =>
             {
                 var cam = player.Cam.transform; Vector3 head = fv.transform.position + Vector3.up * 2.45f;
                 Quaternion toF = Quaternion.LookRotation(head - cam.position);
-                // 0.5 - 2.0 s: your head is pulled around, slowly, to look behind you
-                cam.rotation = Quaternion.Slerp(csRot0, toF, Ease.InOutSine(Mathf.Clamp01((t - 0.5f) / 1.5f)));
-                // 2.0 - 4.2 s: a creeping push-in on his face
-                player.Cam.fieldOfView = Mathf.Lerp(csFov, 46f, Ease.InOutSine(Mathf.Clamp01((t - 2.0f) / 2.2f)));
-                fv.LookAt = cam; fv.Body.Anim.LookTarget = cam;
-                float shake = t > 2.0f ? (t - 2.0f) * 0.012f : 0f; cam.position = csPos0 + new Vector3(Mathf.Sin(t * 31f), Mathf.Cos(t * 27f), 0) * shake;
-                if (t > 1.9f && !voiced) { voiced = true; fv.Bark("falcon_guard"); hud.Subtitle("It be the night guard!", 2.6f); }
-                if (t > 4.3f && !stung) { stung = true; audio.Play2D("scream", 0.35f, 0.5f); audio.Play2D("slam", 0.9f, 0.6f); hud.Flash = 0.5f; hud.FlashColor = Color.white; hud.Static = 0.7f; fv.ForceMood = Mood.Hunt; }
-                if (t < 2f) fearNow = t / 2f; else fearNow = 1f;
+                // camera: a slow, reluctant turn with a small overshoot, then a vertigo effect (lens narrows as the camera drifts back)
+                float turn = Ease.OutBack(Mathf.Clamp01((t - 0.9f) / 2.1f));
+                cam.rotation = Quaternion.SlerpUnclamped(csRot0, toF, Mathf.Min(turn, 1.04f));
+                float vert = Ease.InOutSine(Mathf.Clamp01((t - 3.0f) / 2.6f));
+                player.Cam.fieldOfView = Mathf.Lerp(csFov, 40f, vert) - (t > 6.0f ? Mathf.Clamp01((t - 6.0f) / 0.5f) * 8f : 0f);
+                Vector3 back = -cam.forward * (vert * 0.55f);
+                float shake = t < 3.0f ? 0.0025f : 0.004f + (t - 3.0f) * 0.004f + (t > 6.0f ? 0.04f : 0f);
+                cam.position = csPos0 + back + new Vector3(Mathf.Sin(t * 31f), Mathf.Cos(t * 27f), Mathf.Sin(t * 19f)) * shake;
+                fv.LookAt = cam; fv.Body.Anim.LookTarget = t > 3.0f ? cam : null;
+                // the Falcon: still, then a head tilt, then arms rising, then the lunge
+                if (t > 3.1f && !tilted) { tilted = true; fv.ForceMood = Mood.Search; audio.Play2D("click", 0.5f, 0.5f); }
+                if (t > 4.4f && !rose) { rose = true; fv.ForceMood = Mood.Stalk; hud.Flash = 0.25f; hud.FlashColor = new Color(1f, 0.55f, 0.1f); audio.Play2D("slam", 0.5f, 0.4f); }
+                if (fv.Body.EyeLight != null) fv.Body.EyeLight.intensity = t < 4.4f ? Mathf.Clamp01((t - 2.6f) / 1.8f) * (0.6f + 0.4f * Mathf.PerlinNoise(t * 25f, 1f)) * 2.2f : 3.4f + Mathf.Sin(t * 60f) * 0.6f;
+                if (t > 5.2f && !voiced) { voiced = true; fv.Bark("falcon_guard"); hud.Subtitle("It be the night guard!", 2.2f); }
+                if (t > 6.0f && !lunged) { lunged = true; fv.ForceMood = Mood.Lunge; audio.Play2D("scream", 0.35f, 0.5f); }
+                if (t > 6.5f && !stung) { stung = true; audio.Play2D("slam", 0.9f, 0.6f); hud.Flash = 0.5f; hud.FlashColor = Color.white; hud.Static = 0.7f; fv.ForceMood = Mood.Hunt; }
+                fearNow = Mathf.Clamp01(0.3f + t / 5f);
             }, () => { fv.ForceMood = null; objective = "Run. Do not look into his eyes."; hud.ShowToast("RUN"); });
         }
 

@@ -88,7 +88,7 @@ def curtain():
     """Stage curtain: 9 + 9 deep-pleated velvet slats (separate nodes SlatL#/SlatR# so the game can slide and bulge them), valance with tassels, rod and rings."""
     r = new("Curtain")
     from build_map import pbr
-    vel = pbr("Velvet", "velour_velvet", 1.1, tint=(0.85, 0.07, 0.11), px=1024)
+    vel = pbr("Velvet", "velour_velvet", 1.1, tint=(0.32, 0.012, 0.03), px=1024)
     gold = mat("Gold", (.85, .62, .2), .3, .9); rope = mat("Rope", (.85, .7, .35), .6)
     n = 9; w = 6.0 / (2 * n); rng = random.Random(4)
     for side, nm in ((-1, "L"), (1, "R")):
