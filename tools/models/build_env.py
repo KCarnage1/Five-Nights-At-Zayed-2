@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import kit
 from kit import *
 random.seed(11)
-TEX = "/home/user/trailer/tex"; GLB = "/home/user/trailer/glb"; FBX = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../Assets/Resources/Models/Props"))
+TEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tex"); GLB = os.environ.get("FNAZ_GLB", "/tmp/fnaz_glb"); os.makedirs(GLB, exist_ok=True); FBX = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../Assets/Resources/Models/Props"))
 V = Vector
 
 def tmat(name, png, rough=.6, metal=0.0, emit=0.0, tile=(1, 1)):
