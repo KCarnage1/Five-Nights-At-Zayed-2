@@ -47,6 +47,20 @@ namespace Fnaz.Game
             string v; return caps.TryGetValue(clip, out v) && v.Length > 0 ? v : fallback;
         }
 
+        /// <summary>Exact caption timings taken from the FNAZ 1 game's own subtitle data (Resources/CaptionsTimed.txt: "clip|start|text"). Empty when a clip has none.</summary>
+        public static List<KeyValuePair<string, float>> Timed(string clip, float clipLen)
+        {
+            var res = new List<KeyValuePair<string, float>>(); var starts = new List<float>(); var texts = new List<string>();
+            var ta = Resources.Load<TextAsset>("CaptionsTimed");
+            if (ta != null) foreach (var line in ta.text.Split('\n'))
+            {
+                var p = line.Split(new[] { '|' }, 3); float t; if (p.Length < 3 || p[0].Trim() != clip || !float.TryParse(p[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out t)) continue;
+                starts.Add(t); texts.Add(p[2].Trim());
+            }
+            for (int i = 0; i < texts.Count; i++) res.Add(new KeyValuePair<string, float>(texts[i], (i + 1 < starts.Count ? starts[i + 1] : Mathf.Max(starts[i] + 2f, clipLen)) - starts[i]));
+            return res;
+        }
+
         /// <summary>Splits a transcript into sentence chunks timed across the clip length.</summary>
         public static List<KeyValuePair<string, float>> Chunks(string text, float seconds)
         {

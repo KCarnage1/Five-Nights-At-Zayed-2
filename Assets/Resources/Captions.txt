@@ -1,42 +1,42 @@
 bonnie1|Yoo-hoo!
 bonnie2|I'm gonna get you!
-bonnie3|Zorodna
+bonnie3|
 bonnie4|Open wide!
 falcon_guard|It be the night guard!
-foxy1|Here I come San Francisco!
+foxy1|Here I come, San Francisco!
 foxy2|Arrrr!
-foxy3|I'm not get your ass
-foxy4|Leave no one alive.
-phone1|Hello, hello, new who who asked him to find the choice to give his first cooperation. Please keep in mind the choice and his friends will kill you in the upcoming night. Luckily, I'm here to help you avoid getting eaten by them, so listen correctly. To counter them, use the tablet and doors to make sure you don't get rid of your office. So far, when he dies, he's awake on the first night. He isn't as aggressive, so you're probably fine. Try not to get your boys knocked off. That's it for the first night. Stay safe, and I'll see you tomorrow. Goodbye.
-phone13|As Tigger decided, hello, hello, hello, is this thing on? I need to tell you something, I've been the phone guy this whole time. Every kill, night one, night two, all of them. Kirk operations never hear at iBody. It was just me, doing a voice. Did it work? Don't answer that. I never wanted to hurt you. I wanted one shawarma, garlic sauce, extra pickles. That's all I ever wanted. Then you came in with the ox and Abdullah's cafeteria closed, and here we all are. Ha! Number, number, it's okay. That's not what this kill is about. Five nights, nobody survives five nights, so we have a ruler. The sixth night is the secret night, where we stop pretending. Tonight we're not hungry, rushy. We're hungry, it's different, hungry I can talk too. Hurrah's the deal, survive until six, and he'll tell you where Yusuf is. Yes, Yusuf, mostly, first in the kitchen. Do not go in the kitchen. Keep the doors shut only when you have two. They get hot, watch the tablet, watch the corridors. If a girl camel is sitting in your office, that's Abdullah. First on your side, I think Abdullah first not answering. The falcon is loud tonight. He door isn't like waiting, honestly, neither do I. Okay, I have to go. Someone's at the door, and it's, it's me. Did you eat the chub cake? Please tell me you didn't eat the chub cake. Stay safe, rushy, goodbye.
-phone2|Desai was a very sad guy. All he wanted to have was his shawarma from Adoa's cafeteria. It was an incident occurred when some stupid guy named Roshid was very hungry and decided to eat everybody in there. This caused a death to Adoa and Zai. After some time, they became swords and possessed a candy shop called Sword of Candy. It's a brand name, but whatever. I took over the animatronics who looked like animals. I don't know. Turns out Roshid was there. So that's probably why they want to kill you, by thinking you're Roshid. So stay safe. Goodbye.
-phone3|Hello? Hello? Yeehoo? Yeah, it's me, the phone guy. Don't hang up. I know what the automated message said. It was him the whole time. That was me being dramatic. I had a long week. Anyway, I did some digging and turns out the owner was Salem's Candy, but this place for one reason. It's across the street from Abdullah's cafeteria. He wanted to keep an eye on the souls. He's been dead since night two. Nobody told the paperwork. So here's the situation. The Zayas aren't just angry anymore. They're organized. The cat and the goat are working together, and the falcon is on a delivery schedule. I've never seen him this punctual. Use the doors, use the tablet, keep an eye on your power, and for the love of shawarma, do not eat the pancake. Stay safe around shit. Goodbye.
-phone4|Hello? Hello? Yo-ho! Roshid's the phone guy. Final night. I'll be honest with you. I never expected you to make it this far. Nobody did. The betting pool at Cura Corporation is closed on night 2 and the winner collected on night 3. Awkward. But you're still here. So here's everything I know. Zaid is the camel. He only moves in the dark. The cat from the west and the goat from the east. The falcon delivers and you don't want to be the delivery. And if a gold camel is sitting in your office, dab it up. And don't look at him. I mean it. Tonight they're all awake and they're all angry. Here's my advice. Close the door only when someone's behind it. Don't waste power and if the lights go out, just stay calm. Staying calm is easier said than done. Stay safe, Roshid. It's been an honor. Goodbye.
-phone5a|Hello? Hello! Yoo-hoo! Yes, it's me, the phone guy. I know I said last night was the final night. I was wrong. You've earned the whole story, so listen, because I'm only gonna say this once. After those cafeteria had one phone line, delivery orders, when the cafeteria closed, that number went to Sam's candy. Same line, same ring. That is why the falcon delivers. That is why the gold camel picks up whenever you call anyone. It is still his phone. And the Zaids? One soul, four bodies. It didn't fit, so it split. The camel is the patience, the cat is the nerve, the goat is the memory, the falcon is the hunger. Now here's the part you won't like. Rashid. At QUR, Cooperations. I'm the one who handled the cafeteria's file. I read the police report, I read yours, and tonight I reopened it. The police will be waiting outside at 6, and they're not coming for- Wait. Do you hear that? That's Gates. On my office floor. No, no, wait, wait, wait, I'm just- I'm a clean adjuster. I just do the paperwork.
-phone5b|Hello. Hello. Yoo-hoo. Apologies for the interruption. I'm the replacement phone guy. Per Corporation's thanks to the previous phone guy for his service, which has now concluded. I'll be brief, because I've seen how this goes. The police are real, they're outside, and they come in at 6. The sides know it too, and they won't wait politely. At 6, the doors open. After that, this stops being a game of doors and cameras. It becomes a fight. The axe is under the desk. You always knew you'd need it, Rashid. Someone left me a note about a cupcake. I don't know what it means. Do not eat it. Good luck. I'd say goodbye, but I don't think I'll be here either. Goodbye!
-phone6_0|As Tigger decide hello, hello, hello, is this thing on?
-phone6_1|I need to tell you something. You've been the phone guy this whole time.
-phone6_10|Yes, first leaf, most leaf, first in the kitchen, do not go in the kitchen.
+foxy3|I'm gonna get your ass.
+foxy4|Leave no one alive!
+phone1|Hello? Hello, yoo-hoo! Welcome to Five Nights at Zayed's, produced by Qerh Cooperations. Please keep in mind that Zayed and his friends will kill you in the upcoming nights. Luckily, I'm here to help you avoid getting eaten by them. So listen closely. To counter them, use the tablet and doors to make sure they don't get in your office. So far, only Zayed is awake on the first night. He isn't as aggressive, so you're probably fine. Try not to get your balls knocked off. That's it for the first night. Stay safe, and I'll see you tomorrow. Goodbye!
+phone13|Hello? Hello, hello? Is this thing on? I need to tell you something. I've been the phone guy this whole time. Every call. Night one, night two, all of them. Qerh Cooperations never hired anybody. It was just me, doing a voice. Did it work? ...Don't answer that. I never wanted to hurt you. I wanted one shawarma. Garlic sauce, extra pickles. That's all I ever wanted. Then you came in with the axe, and Abdulla's cafeteria closed, and here we all are. Ha. No, no, it's okay. That's not what this call is about. Five nights. Nobody survives five nights. So we have a rule: the sixth night is the secret night, where we stop pretending. Tonight we're not angry, Rashid. We're hungry. It's different. Angry I can talk to. Here's the deal. Survive until six, and I'll tell you where Yousef is. Yes, he's alive. Mostly. He's in the kitchen. Do not go in the kitchen. Keep the doors shut only when you have to. They get hot. Watch the tablet. Watch the corridors. If a gold camel is sitting in your office, that's Abdulla. He's on your side. I think. Abdulla? ...He's not answering. The falcon is loud tonight. He doesn't like waiting. Honestly, neither do I. Okay. I have to go. Someone's at the door, and it's... it's me. Did you eat the cupcake? Please tell me you didn't eat the cupcake. Stay safe, Rashid. Goodbye!
+phone2|Zayed is a very sad guy. All he wanted to have was his shawarma from Abdulla's Cafeteria. An incident occurred when some stupid guy named Rashid was very hungry and decided to eat everybody in there. This caused the death of Abdulla and Zayed. After some time, they became souls and possessed a candy shop called Salem's Candy. It's a bad name, but whatever. And they took over the animatronics, who looked like animals? I dunno. Turns out, Rashid works there. So that's probably why they want to kill you, thinking you're Rashid. So, stay safe. Goodbye!
+phone3|Hello? Hello, yoo-hoo! Yeah, it's me. The phone guy. Don't hang up. I know what the automated message said. "It was HIM the whole time." That was me being dramatic. I'd had a long week. Anyway, I did some digging, and it turns out the owner of Salem's Candy bought this place for one reason: it's across the street from Abdulla's Cafeteria. He wanted to keep an eye on the souls. He's been dead since night two. Nobody told the paperwork. So here's the situation. The Zayeds aren't just angry anymore, they're organised. The Cat and the Goat are working together, and the Falcon is on a delivery schedule. I've never seen him this punctual. Use the doors, use the tablet, keep an eye on your power, and for the love of shawarma, do not eat the cupcake. Stay safe, Rashid. Goodbye!
+phone4|Hello? Hello, yoo-hoo! Rashid, it's the phone guy. Final night. I'll be honest with you. I never expected you to make it this far. Nobody did. The betting pool at Qerh Cooperations closed on night two, and the winner collected on night three. Awkward. But you're still here, so here's everything I know. Zayed is the Camel. He only moves in the dark. The Cat comes from the west, and the Goat from the east. The Falcon delivers, and you don't want to be the delivery. And if a gold camel is sitting in your office, tablet up, and don't look at him. I mean it. Tonight they're all awake, and they're all angry. Here's my advice. Close a door only when someone's behind it. Don't waste power. And if the lights go out, just stay calm. Staying calm is easier said than done. Stay safe, Rashid. It's been an honour. Goodbye!
+phone5a|Hello? Hello! Yoo-hoo! Yes, it's me. The phone guy. I know I said last night was the final night. I was wrong. You've earned the whole story, so listen, because I'm only going to say this once. Abdulla's Cafeteria had one phone line. Delivery orders. When the cafeteria closed, that number went to Salem's Candy. Same line, same ring. That's why the Falcon delivers. That's why the gold camel picks up whenever you call anyone. It's still his phone. And the Zayeds? One soul, four bodies. It didn't fit, so it split. The Camel is the patience. The Cat is the nerve. The Goat is the memory. The Falcon is the hunger. Now here's the part you won't like, Rashid. At Qerh Cooperations, I'm the one who handled the cafeteria's file. I read the police report. I read yours. And tonight, I reopened it. The police will be waiting outside at six, and they're not coming for... Wait. Do you hear that? That's skates on my office floor. No, no, wait, wait, wait. I'm a claims adjuster. I just do the paperwork!
+phone5b|Hello? Hello? Yoo-hoo! Apologies for the interruption. I'm the replacement phone guy. Qerh Cooperations thanks the previous phone guy for his service, which has now concluded. I'll be brief, because I've seen how this goes. The police are real. They're outside, and they come in at six. The Zayeds know it too, and they won't wait politely. At six, the doors open. After that, this stops being a game of doors and cameras. It becomes a fight. The axe is under the desk. You always knew you needed it, Rashid. Someone left me a note about a cupcake. I don't know what it means. Do not eat it. Good luck. I'd say goodbye, but I don't think I'll be here either. Goodbye.
+phone6_0|Hello? Hello, hello? Is this thing on?
+phone6_1|I need to tell you something. I've been the phone guy this whole time.
+phone6_10|Yes, he's alive. Mostly. He's in the kitchen. Do not go in the kitchen.
 phone6_11|Keep the doors shut only when you have to. They get hot. Watch the tablet. Watch the corridors.
-phone6_12|If a gold camel is sitting in your office, that's Abdullah. Plus on your side, I think, Abdullah, plus not answering.
-phone6_13|The Falcon is loud tonight. He doesn't like waiting. Honestly, neither do I.
-phone6_14|Okay, I have to go someone's at the door and it's it's me
-phone6_15|Did you ate the chub cake? Please tell me you didn't eat the chub cake.
-phone6_16|Stay safe, Rashid. Goodbye.
-phone6_2|Every kill, night one, night two, all of them. Kirk operations never hit my body. It was just me, doing a voice.
-phone6_3|Did it work? Don't answer that!
-phone6_4|I never wanted to hurt you. I wanted one shawarma, garlic sauce, extra pickles. That's all I ever wanted.
-phone6_5|Then you came in with the ox, and Abdullah's cafeteria closed, and here we all are. Hah! Number, number, it's okay.
-phone6_6|That's not what this skill is about.
-phone6_7|Five nights, nobody survives five nights, so we have a ruler, the sixth night is the secret night, where we stop pretending.
-phone6_8|Tonight we're not hungry, Rashid. We're hungry. It's different. Hungry I can talk too.
-phone6_9|For us the deal. Survive until 6, and you'll tell you where usef is.
+phone6_12|If a gold camel is sitting in your office, that's Abdulla. He's on your side. I think. Abdulla? ...He's not answering.
+phone6_13|The falcon is loud tonight. He doesn't like waiting. Honestly, neither do I.
+phone6_14|Okay. I have to go. Someone's at the door, and it's... it's me.
+phone6_15|Did you eat the cupcake? Please tell me you didn't eat the cupcake.
+phone6_16|Stay safe, Rashid. Goodbye!
+phone6_2|Every call. Night one, night two, all of them. Qerh Cooperations never hired anybody. It was just me, doing a voice.
+phone6_3|Did it work? ...Don't answer that.
+phone6_4|I never wanted to hurt you. I wanted one shawarma. Garlic sauce, extra pickles. That's all I ever wanted.
+phone6_5|Then you came in with the axe, and Abdulla's cafeteria closed, and here we all are. Ha. No, no, it's okay.
+phone6_6|That's not what this call is about.
+phone6_7|Five nights. Nobody survives five nights. So we have a rule: the sixth night is the secret night, where we stop pretending.
+phone6_8|Tonight we're not angry, Rashid. We're hungry. It's different. Angry I can talk to.
+phone6_9|Here's the deal. Survive until six, and I'll tell you where Yousef is.
 tap1|I love you, I love you, I love you, I love you.
-zayed1|Mm-hmm.
-zayed2|I'm gonna get you
-zayed3|I'm gonna get your hair!
-zayed4|Jirona
-zayed5|or
-zayed6|Open wide.
+zayed1|Yoo-hoo!
+zayed2|I'm gonna get you!
+zayed3|I'm gonna get your ass!
+zayed4|Jerona!
+zayed5|Qerh!
+zayed6|Open wide!
 zayed7|Leave no one alive!
-zayed8|Here I come San Francisco.
+zayed8|Here I come, San Francisco!

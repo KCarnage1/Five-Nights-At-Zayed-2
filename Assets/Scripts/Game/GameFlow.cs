@@ -311,13 +311,16 @@ namespace Fnaz.Game
 
         void Take(Interactable ia) { ia.Taken = true; ia.gameObject.SetActive(false); audio.Play2D("click", 0.9f); }
 
+        static System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, float>> CapsFor(string clip, string cap, float len)
+        { var t = Content.Timed(clip, len); return t.Count > 0 ? t : Content.Chunks(cap, len); }
+
         void PlayCall()
         {
             callPlayed = true; callRinging = false; if (!customNight) Achievements.AddDistinct("calls", night); var info = Content.Nights[Mathf.Clamp(night - 1, 0, 4)];
             string clip = info.Call; if (customNight) clip = "phone1";
             float len = audio.Voice(clip, 1f); string cap = Content.Caption(clip, info.Caption);
             if (len <= 0f) { hud.Subtitle(cap, 6f); }
-            else foreach (var c in Content.Chunks(cap, len)) hud.Subtitle(c.Key, c.Value);
+            else foreach (var c in CapsFor(clip, cap, len)) hud.Subtitle(c.Key, c.Value);
             if (dir.PowerBooted) objective = customNight ? "Survive until 6 AM." : info.Goal;
         }
 
@@ -470,7 +473,7 @@ namespace Fnaz.Game
             if (endT > 2f && !endingStarted)
             {
                 endingStarted = true; float len = audio.Voice(Content.EndingClip, 1f); string cap = Content.Caption(Content.EndingClip, "...it was me. I was the phone guy this whole time.");
-                if (len > 0f) foreach (var c in Content.Chunks(cap, len)) hud.Subtitle(c.Key, c.Value); else hud.Subtitle(cap, 8f);
+                if (len > 0f) foreach (var c in CapsFor(Content.EndingClip, cap, len)) hud.Subtitle(c.Key, c.Value); else hud.Subtitle(cap, 8f);
                 endLen = Mathf.Max(len, 8f) + 3f;
             }
             if (endingStarted && endT > 2f + endLen && !audio.VoiceBusy) { Achievements.Unlock("ending"); audio.Voice(Content.EndingFollowUp[1], 1f); endingStarted = false; endT = -100f; Invoke("ShowMenu", 6f); }
