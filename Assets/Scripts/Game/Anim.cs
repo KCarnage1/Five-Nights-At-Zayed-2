@@ -35,7 +35,7 @@ namespace Fnaz.Game
     }
 
     /// <summary>What a character is doing. The rig blends smoothly between these.</summary>
-    public enum Mood { Idle, Stage, Walk, Run, Stalk, Search, Lunge, Scare, Frozen, Hunt }
+    public enum Mood { Idle, Stage, Walk, Run, Stalk, Search, Lunge, Scare, Frozen, Hunt, Perform, Pound, Reach, Stagger }
 
     /// <summary>Target pose parameters for one mood. Every field is spring-smoothed by the rig.</summary>
     public struct PoseParams
@@ -68,6 +68,10 @@ namespace Fnaz.Game
                 case Mood.Search: p.Stride = 3f; p.Swing = 10; p.Knee = 14; p.ArmSwing = 6; p.Elbow = 30; p.Lean = 8; p.HeadShake = 6f; p.Sway = 3f; break;
                 case Mood.Lunge:  p.Swing = 8; p.Knee = 30; p.Elbow = 20; p.ArmRaise = 110; p.Lean = 30; p.Jaw = 1f; p.HeadShake = 4f; p.Twitch = 14f; break;
                 case Mood.Scare:  p.Swing = 0; p.Knee = 12; p.Elbow = 10; p.ArmRaise = 150; p.Lean = 36; p.Jaw = 1f; p.HeadShake = 9f; p.Twitch = 20f; p.Bob = 0.02f; break;
+                case Mood.Perform: p.Elbow = 40; p.ArmRaise = 30; p.Sway = 5f; p.Bob = 0.025f; p.Stride = 4.5f; p.Jaw = 0.5f; p.HeadShake = 0.6f; break;   // stage show: arms pump, head bobs, mouth works
+                case Mood.Pound:   p.Elbow = 60; p.ArmRaise = 20; p.Lean = 16; p.HeadShake = 3f; p.Twitch = 6f; p.Jaw = 0.7f; break;                       // beating on a door
+                case Mood.Reach:   p.Elbow = 12; p.Lean = 24; p.Knee = 10; p.Twitch = 3f; p.HeadShake = 1.5f; p.Crouch = 0.05f; break;                    // one arm stretched forward
+                case Mood.Stagger: p.Stride = 2.2f; p.Swing = 14; p.Knee = 24; p.ArmSwing = 18; p.Elbow = 30; p.Lean = 12; p.Sway = 9f; p.Bob = 0.03f; p.HeadShake = 5f; p.Twitch = 8f; break; // drunk lurch after a stun
                 case Mood.Frozen: p.Elbow = 18; p.Lean = 3; p.ArmRaise = 25; p.Twitch = 0.5f; break;
             }
             return p;
@@ -168,6 +172,31 @@ namespace Fnaz.Game
             SetRot(Sk.ShoulderR, Quaternion.Euler(s * asw + twR * tw, 0f, -raise.Value * 0.9f - 4f));
             SetRot(Sk.ElbowL, Quaternion.Euler(-(cur.Elbow + Mathf.Max(0f, s) * cur.Elbow * 0.5f) + twL * tw * 0.7f, 0f, 0f));
             SetRot(Sk.ElbowR, Quaternion.Euler(-(cur.Elbow + Mathf.Max(0f, -s) * cur.Elbow * 0.5f) + twR * tw * 0.7f, 0f, 0f));
+
+            // mood layers on top of the base pose
+            float beat = Mathf.Sin(t * 5.2f + Seed);
+            if (Current == Mood.Perform)
+            {
+                SetRot(Sk.ShoulderL, Quaternion.Euler(-35f + beat * 38f, 0f, 24f)); SetRot(Sk.ShoulderR, Quaternion.Euler(-35f - beat * 38f, 0f, -24f));
+                SetRot(Sk.ElbowL, Quaternion.Euler(-70f + beat * 20f, 0f, 0f)); SetRot(Sk.ElbowR, Quaternion.Euler(-70f - beat * 20f, 0f, 0f));
+            }
+            else if (Current == Mood.Pound)
+            {
+                float hit = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(t * 7f + Seed)), 3f);                      // quick slam, slow wind-up
+                SetRot(Sk.ShoulderL, Quaternion.Euler(-120f + hit * 75f, 0f, 8f)); SetRot(Sk.ShoulderR, Quaternion.Euler(-120f + (1f - hit) * 40f, 0f, -8f));
+                SetRot(Sk.ElbowL, Quaternion.Euler(-20f - (1f - hit) * 60f, 0f, 0f)); SetRot(Sk.ElbowR, Quaternion.Euler(-30f, 0f, 0f));
+            }
+            else if (Current == Mood.Reach)
+            {
+                float ext = 0.5f + 0.5f * Mathf.Sin(t * 1.3f + Seed);
+                SetRot(Sk.ShoulderR, Quaternion.Euler(-95f - ext * 15f, 0f, -6f)); SetRot(Sk.ElbowR, Quaternion.Euler(-8f - (1f - ext) * 25f, 0f, 0f));
+                if (Sk.FingersA.Count > 0) for (int i = 0; i < Sk.FingersA.Count; i++) SetRot(Sk.FingersA[i], Quaternion.Euler(8f + Mathf.PerlinNoise(t * 5f + i, Seed) * 30f, 0f, 0f));
+            }
+            else if (Current == Mood.Stagger)
+            {
+                float lurch = Mathf.Sin(t * 1.9f + Seed) + 0.5f * Mathf.Sin(t * 3.7f + Seed * 2f);
+                SetRot(Sk.Spine, Quaternion.Euler(lean.Value + lurch * 8f, 0f, lurch * 10f));
+            }
 
             // head: look at target (clamped) + jitter, counter-rotating the spine lean
             float wantYaw = 0f, wantPitch = -lean.Value * 0.6f;

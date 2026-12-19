@@ -123,7 +123,7 @@ namespace Fnaz.Game
             ClearMenuScene();
             var root = diner.transform; var map = Perceiver.Map;
             Characters.Built[] bs = { Characters.Camel(root), Characters.Cat(root), Characters.Goat(root) };
-            for (int i = 0; i < 3; i++) { var b = bs[i]; b.Root.transform.position = new Vector3(map.Pos[i].X, 0.5f, map.Pos[i].Z); b.Anim.Play(Mood.Stage); b.Anim.LookTarget = menuCam.transform; menuCast.Add(b); }
+            for (int i = 0; i < 3; i++) { var b = bs[i]; b.Root.transform.position = new Vector3(map.Pos[i].X, 0.5f, map.Pos[i].Z); b.Anim.Play(Mood.Perform); b.Anim.LookTarget = menuCam.transform; menuCast.Add(b); }
             menuFalcon = Characters.Falcon(root); menuFalcon.Root.transform.position = new Vector3(5.5f, 0f, 5.5f); menuFalcon.Anim.Play(Mood.Idle); menuFalcon.Anim.LookTarget = menuCam.transform; menuCast.Add(menuFalcon);
             dust = new GameObject("Dust"); dust.transform.position = new Vector3(0, 2f, 7f);
             var ps = dust.AddComponent<ParticleSystem>(); var m = ps.main; m.loop = true; m.startLifetime = 12f; m.startSpeed = 0.04f; m.startSize = 0.035f; m.maxParticles = 500; m.startColor = new Color(1f, 0.85f, 0.6f, 0.35f);

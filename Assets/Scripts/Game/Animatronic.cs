@@ -52,7 +52,8 @@ namespace Fnaz.Game
                 case BState.Roaming: m = Brain.Moving ? (Id == Who.Falcon ? Mood.Stalk : Mood.Walk) : Mood.Search; break;
                 case BState.Chasing: m = Id == Who.Falcon ? Mood.Hunt : Mood.Run; break;
                 case BState.Lunging: m = Mood.Lunge; break;
-                case BState.AtDoor: case BState.Searching: m = Mood.Search; break;
+                case BState.AtDoor: m = Mood.Pound; break;
+                case BState.Searching: m = Mood.Reach; break;
             }
             if (Frozen && Id == Who.Camel && !onStage) m = Mood.Frozen;
             if (ForceMood.HasValue) m = ForceMood.Value;
