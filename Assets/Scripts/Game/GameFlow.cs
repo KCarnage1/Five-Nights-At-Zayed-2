@@ -174,19 +174,13 @@ namespace Fnaz.Game
             var end = csEnd; csEnd = null; csStep = null; if (end != null) end();
         }
 
-        /// <summary>A short establishing move at the start of every night: down the aisle past the stages, then back to the desk.</summary>
+        /// <summary>The story scene before every night (see Cutscenes.cs). Custom nights get a plain establishing push instead.</summary>
         void StartNightIntro()
         {
-            Vector3 a = new Vector3(0, 1.7f, -1.0f), b = new Vector3(0, 1.62f, -6.2f); var look0 = new Vector3(0, 2.2f, 14.5f); var look1 = new Vector3(0, 1.3f, -1.5f);
-            string sub = customNight ? "Custom Night" : Content.NightTitles[Mathf.Clamp(night - 1, 0, 4)];
-            hud.Subtitle(sub + "   -   12 AM", 3.2f);
-            StartCutscene("nightIntro", 3.4f, t =>
-            {
-                float u = Ease.InOutSine(t / 3.2f); var cam = player.Cam.transform;
-                cam.position = Vector3.Lerp(a, b, u) + new Vector3(Mathf.Sin(t * 0.7f) * 0.15f, Mathf.Sin(t * 1.3f) * 0.02f, 0);
-                cam.rotation = Quaternion.LookRotation(Vector3.Lerp(look0, look1, Ease.InOutSine(Mathf.Clamp01((t - 1.0f) / 2.0f))) - cam.position);
-                player.Cam.fieldOfView = Mathf.Lerp(62f, 72f, u);
-            }, null);
+            var shots = Cutscenes.ForNight(customNight ? 1 : night); var fired = new System.Collections.Generic.HashSet<int>();
+            hud.Subtitle((customNight ? "Custom Night" : Content.NightTitles[Mathf.Clamp(night - 1, 0, 4)]) + "   -   12 AM", 2.6f);
+            StartCutscene("nightIntro", Cutscenes.Total(shots) + 0.4f, t => Cutscenes.Evaluate(shots, Mathf.Min(t, Cutscenes.Total(shots)), player.Cam, fired,
+                (c, d) => hud.Subtitle(c, d), sfx => audio.Play2D(sfx, 0.5f), v => audio.Voice(v, 0.9f)), null);
         }
 
         /// <summary>
