@@ -1,0 +1,82 @@
+phone1|0|Hello? Hello, yoo-hoo!
+phone1|3.5|Welcome to Five Nights at Zayed's, produced by Qerh Cooperations.
+phone1|9.8|Please keep in mind that Zayed and his friends will kill you in the upcoming nights.
+phone1|16|Luckily, I'm here to help you avoid getting eaten by them. So listen closely.
+phone1|21.8|To counter them, use the tablet and doors to make sure they don't get in your office.
+phone1|27.5|So far, only Zayed is awake on the first night. He isn't as aggressive, so you're probably fine.
+phone1|35.3|Try not to get your balls knocked off.
+phone1|38.2|That's it for the first night. Stay safe, and I'll see you tomorrow.
+phone1|43.2|Goodbye!
+phone2|0|Zayed is a very sad guy.
+phone2|3.9|All he wanted to have was his shawarma from Abdulla's Cafeteria.
+phone2|8.3|An incident occurred when some stupid guy named Rashid was very hungry and decided to eat everybody in there.
+phone2|18.4|This caused the death of Abdulla and Zayed.
+phone2|22.6|After some time, they became souls and possessed a candy shop called Salem's Candy.
+phone2|30.8|It's a bad name, but whatever.
+phone2|33.8|And they took over the animatronics, who looked like animals? I dunno.
+phone2|40|Turns out, Rashid works there.
+phone2|42.2|So that's probably why they want to kill you, thinking you're Rashid.
+phone2|47.6|So, stay safe. Goodbye!
+phone3|0.4|Hello? Hello, yoo-hoo! Yeah, it's me. The phone guy.
+phone3|4.4|Don't hang up. I know what the automated message said. "It was HIM the whole time."
+phone3|10.1|That was me being dramatic. I'd had a long week.
+phone3|13.1|Anyway, I did some digging, and it turns out the owner of Salem's Candy bought this place for one reason: it's across the street from Abdulla's Cafeteria.
+phone3|23.1|He wanted to keep an eye on the souls.
+phone3|25.1|He's been dead since night two. Nobody told the paperwork.
+phone3|27.8|So here's the situation. The Zayeds aren't just angry anymore, they're organised. The Cat and the Goat are working together, and the Falcon is on a delivery schedule.
+phone3|36.8|I've never seen him this punctual.
+phone3|39.4|Use the doors, use the tablet, keep an eye on your power,
+phone3|42.1|and for the love of shawarma, do not eat the cupcake. Stay safe, Rashid. Goodbye!
+phone4|1|Hello? Hello, yoo-hoo!
+phone4|4.9|Rashid, it's the phone guy. Final night. I'll be honest with you. I never expected you to make it this far.
+phone4|10.7|Nobody did. The betting pool at Qerh Cooperations closed on night two,
+phone4|14.8|and the winner collected on night three.
+phone4|18.5|Awkward. But you're still here, so here's everything I know. Zayed is the Camel.
+phone4|24|He only moves in the dark.
+phone4|25.8|The Cat comes from the west, and the Goat from the east. The Falcon delivers, and you don't want to be the delivery.
+phone4|33.2|And if a gold camel is sitting in your office, tablet up, and don't look at him. I mean it.
+phone4|41.3|Tonight they're all awake, and they're all angry.
+phone4|44.5|Here's my advice. Close a door only when someone's behind it.
+phone4|49|Don't waste power. And if the lights go out, just stay calm.
+phone4|53.4|Staying calm is easier said than done. Stay safe, Rashid. It's been an honour. Goodbye!
+phone13|0.8|Hello? Hello, hello? Is this thing on?
+phone13|7.47|I need to tell you something. I've been the phone guy this whole time.
+phone13|13.36|Every call. Night one, night two, all of them. Qerh Cooperations never hired anybody. It was just me, doing a voice.
+phone13|24.73|Did it work? ...Don't answer that.
+phone13|28.36|I never wanted to hurt you. I wanted one shawarma. Garlic sauce, extra pickles. That's all I ever wanted.
+phone13|39.21|Then you came in with the axe, and Abdulla's cafeteria closed, and here we all are. Ha. No, no, it's okay.
+phone13|50|That's not what this call is about.
+phone13|53.3|Five nights. Nobody survives five nights. So we have a rule: the sixth night is the secret night, where we stop pretending.
+phone13|64.7|Tonight we're not angry, Rashid. We're hungry. It's different. Angry I can talk to.
+phone13|73.35|Here's the deal. Survive until six, and I'll tell you where Yousef is.
+phone13|79.52|Yes, he's alive. Mostly. He's in the kitchen. Do not go in the kitchen.
+phone13|86.84|Keep the doors shut only when you have to. They get hot. Watch the tablet. Watch the corridors.
+phone13|95.36|If a gold camel is sitting in your office, that's Abdulla. He's on your side. I think. Abdulla? ...He's not answering.
+phone13|106.5|The falcon is loud tonight. He doesn't like waiting. Honestly, neither do I.
+phone13|114.89|Okay. I have to go. Someone's at the door, and it's... it's me.
+phone13|121.43|Did you eat the cupcake? Please tell me you didn't eat the cupcake.
+phone13|127.13|Stay safe, Rashid. Goodbye!
+phone5a|0.9|Hello? Hello! Yoo-hoo!
+phone5a|4|Yes, it's me. The phone guy. I know I said last night was the final night. I was wrong.
+phone5a|9.6|You've earned the whole story, so listen,
+phone5a|11.6|because I'm only going to say this once.
+phone5a|13.7|Abdulla's Cafeteria had one phone line. Delivery orders. When the cafeteria closed, that number went to Salem's Candy. Same line, same ring.
+phone5a|21.7|That's why the Falcon delivers. That's why the gold camel picks up whenever you call anyone.
+phone5a|26.3|It's still his phone. And the Zayeds?
+phone5a|29|One soul, four bodies. It didn't fit, so it split.
+phone5a|32.7|The Camel is the patience. The Cat is the nerve. The Goat is the memory. The Falcon is the hunger.
+phone5a|39.2|Now here's the part you won't like, Rashid.
+phone5a|42.4|At Qerh Cooperations, I'm the one who handled the cafeteria's file. I read the police report. I read yours. And tonight, I reopened it.
+phone5a|50.9|The police will be waiting outside at six, and they're not coming for... Wait. Do you hear that?
+phone5a|56.6|That's skates on my office floor.
+phone5a|58.8|No, no, wait, wait, wait. I'm a claims adjuster. I just do the paperwork!
+phone5b|0.8|Hello? Hello?
+phone5b|3.2|Yoo-hoo! Apologies for the interruption. I'm the replacement phone guy.
+phone5b|8.5|Qerh Cooperations thanks the previous phone guy for his service, which has now concluded.
+phone5b|14|I'll be brief, because I've seen how this goes.
+phone5b|17.5|The police are real. They're outside, and they come in at six. The Zayeds know it too, and they won't wait politely.
+phone5b|25.4|At six, the doors open.
+phone5b|28.4|After that, this stops being a game of doors and cameras. It becomes a fight. The axe is under the desk. You always knew you needed it, Rashid.
+phone5b|38.9|Someone left me a note about a cupcake. I don't know what it means.
+phone5b|42.6|Do not eat it.
+phone5b|44.7|Good luck. I'd say goodbye, but I don't think I'll be here either. Goodbye.

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shabubu's Revenge prototype</title>
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:Inter,system-ui,sans-serif;color:#e8dcc8}
+canvas{display:block;width:100vw;height:100vh}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 6px #000}
+#clock{position:absolute;top:18px;right:26px;font:700 38px 'Bebas Neue',Impact,sans-serif;letter-spacing:3px}
+#obj{position:absolute;top:22px;left:26px;font-size:16px;max-width:46vw;opacity:.9}
+#prompt{position:absolute;bottom:22%;width:100%;text-align:center;font-size:20px}
+#bar{position:absolute;bottom:18%;left:50%;width:240px;height:8px;margin-left:-120px;background:#0008;border:1px solid #fff4;display:none}
+#bar i{display:block;height:100%;width:0;background:#f5b95a}
+#bat{position:absolute;bottom:20px;left:26px;font-size:14px;opacity:.85}
+#cap{position:absolute;bottom:9%;width:100%;text-align:center;font-size:24px}
+#flash{position:absolute;inset:0;background:#fff;opacity:0}
+#vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,#000c 100%)}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#000d;text-align:center;gap:10px;z-index:5}
+.screen h1{font:700 64px 'Bebas Neue',Impact,sans-serif;letter-spacing:5px;margin:0;line-height:1;color:#e8dcc8}
+.screen h2{font:600 22px 'Cinzel',Georgia,serif;letter-spacing:6px;margin:0 0 14px;color:#d94b4b}
+.screen p{max-width:560px;margin:4px 0;font-size:15px;opacity:.85;line-height:1.5}
+.screen button{margin-top:16px;padding:12px 34px;font:700 18px inherit;letter-spacing:3px;background:#d94b4b;border:0;color:#fff;cursor:pointer}
+.hide{display:none!important}
+</style></head><body>
+<div id="hud"><div id="vig"></div><div id="clock">12 AM</div><div id="obj"></div><div id="prompt"></div><div id="bar"><i></i></div><div id="bat"></div><div id="cap"></div><div id="flash"></div></div>
+<div class="screen" id="load"><h1>LOADING</h1><p id="lp">models 0 / 10</p></div>
+<div class="screen hide" id="title"><h1>FIVE NIGHTS<br>AT ZAYED'S</h1><h2>SHABUBU'S REVENGE</h2>
+<p><b>Prototype.</b> The power is down. Find the generator in the east hall and boot it. Then survive until 6 AM.</p>
+<p>WASD move · Shift run (noise attracts Bubbles) · Mouse look · F flashlight · E hold: generator / curtain · Zayed moves only when you aren't looking at him. Taffy escapes if his curtain stays open.</p>
+<button id="go">CLICK TO PLAY</button></div>
+<div class="screen hide" id="end"><h1 id="et"></h1><p id="es"></p><button id="again">TRY AGAIN</button></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const $=id=>document.getElementById(id);
+const R=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'}); R.setPixelRatio(Math.min(devicePixelRatio,1.5)); R.setSize(innerWidth,innerHeight); R.toneMapping=THREE.ACESFilmicToneMapping; R.toneMappingExposure=1.15; document.body.prepend(R.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x030203); scene.fog=new THREE.FogExp2(0x050304,0.055);
+const cam=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.05,80); cam.rotation.order='YXZ'; scene.add(cam);
+addEventListener('resize',()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()});
+// ---------- audio ----------
+let AC=null,master=null; const bufs={};
+function audioInit(){ if(AC) return; AC=new (window.AudioContext||window.webkitAudioContext)(); master=AC.createGain(); master.gain.value=.8; master.connect(AC.destination);
+  const o=AC.createOscillator(),o2=AC.createOscillator(),g=AC.createGain(); o.frequency.value=50; o2.frequency.value=52.3; g.gain.value=.05; o.connect(g); o2.connect(g); g.connect(master); o.start(); o2.start(); hum=g; }
+let hum=null;
+async function loadSound(n){ try{ const r=await fetch('assets/'+n+'.mp3'); bufs[n]=await AC.decodeAudioData(await r.arrayBuffer()); }catch(e){} }
+function say(n,vol=1){ if(!AC||!bufs[n]) return; const s=AC.createBufferSource(); s.buffer=bufs[n]; const g=AC.createGain(); g.gain.value=vol; s.connect(g); g.connect(master); s.start(); }
+function thump(f=60,len=.3,vol=.6){ if(!AC) return; const o=AC.createOscillator(),g=AC.createGain(); o.frequency.setValueAtTime(f,AC.currentTime); o.frequency.exponentialRampToValueAtTime(f*.4,AC.currentTime+len); g.gain.setValueAtTime(vol,AC.currentTime); g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+len); o.connect(g); g.connect(master); o.start(); o.stop(AC.currentTime+len); }
+function noise(len=.5,vol=.4,lp=2000){ if(!AC) return; const b=AC.createBuffer(1,AC.sampleRate*len,AC.sampleRate),d=b.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*(1-i/d.length); const s=AC.createBufferSource(); s.buffer=b; const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=lp; const g=AC.createGain(); g.gain.value=vol; s.connect(f); f.connect(g); g.connect(master); s.start(); }
+function scream(){ if(!AC) return; const o=AC.createOscillator(),g=AC.createGain(); o.type='sawtooth'; o.frequency.setValueAtTime(400,AC.currentTime); o.frequency.exponentialRampToValueAtTime(1500,AC.currentTime+.6); g.gain.setValueAtTime(.35,AC.currentTime); g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+1.1); o.connect(g); g.connect(master); o.start(); o.stop(AC.currentTime+1.2); noise(.8,.5,5000); thump(40,1,.9); }
+// ---------- lights ----------
+const amb=new THREE.HemisphereLight(0x402020,0x050303,.35); scene.add(amb);
+const lamps=[]; [[-14,2.9,-4],[14,2.9,-4],[-8,2.9,7],[8,2.9,7],[0,2.9,7],[0,2.9,13],[-18,2.9,7],[18,2.9,7],[0,2.9,-6],[19,2.9,-5]].forEach(p=>{const l=new THREE.PointLight(0xff1a10,10,13,1.6); l.position.set(...p); scene.add(l); lamps.push(l);});
+const flash=new THREE.SpotLight(0xfff0d0,0,26,.42,.5,1.3); cam.add(flash); flash.position.set(.15,-.1,0); flash.target.position.set(0,0,-6); cam.add(flash.target);
+const eyeGlow=new THREE.PointLight(0xff8a1a,0,7,1.6); scene.add(eyeGlow);
+let powered=false, lightK=0; // 0 = emergency red, 1 = warm
+// ---------- world ----------
+const loader=new GLTFLoader(); const G={}; const names=['diner_shell','curtain','camel','cat','goat','falcon','desk','generator','breaker','locker']; let loaded=0;
+function load(n){ return new Promise(res=>loader.load('assets/'+n+'.glb',g=>{G[n]=g.scene; $('lp').textContent='models '+(++loaded)+' / '+names.length; res();},undefined,e=>{console.warn(n,e); $('lp').textContent='models '+(++loaded)+' / '+names.length; res();})); }
+const mobs={}; let curtainC=null, genPos=new THREE.Vector3(19,0,-6.5);
+function build(){
+  if(G.diner_shell){ G.diner_shell.traverse(o=>{ if(o.isMesh){ o.material.roughness=Math.max(.5,o.material.roughness||.7); } }); scene.add(G.diner_shell); }
+  if(G.desk){ const d=G.desk.clone(); d.position.set(0,0,-7.5); scene.add(d); }
+  if(G.generator){ const g=G.generator.clone(); g.position.copy(genPos).add(new THREE.Vector3(0,0.85,0)); g.rotation.y=-Math.PI/2; scene.add(g); }
+  if(G.breaker){ const b=G.breaker.clone(); b.position.set(20.5,1.2,-3); b.rotation.y=-Math.PI/2; scene.add(b); }
+  const place=(n,x,z,s=1)=>{ if(!G[n]) return null; const o=G[n].clone(true); o.position.set(x,0,z); o.scale.setScalar(s); scene.add(o); return o; };
+  [-9,0,9].forEach((x,i)=>{ if(G.curtain){ const c=G.curtain.clone(true); c.position.set(x,0,12.1); c.scale.setScalar(.85); scene.add(c); if(i==2) curtainC=c; } });
+  mobs.zayed={m:place('camel',-9,14),home:new THREE.Vector3(-9,0,14),speed:0,active:true,voice:'zayed2'};
+  mobs.cat={m:place('cat',0,14),home:new THREE.Vector3(0,0,14),speed:0,active:true,voice:'bonnie4',target:null,wait:0};
+  mobs.taffy={m:place('goat',9,14),home:new THREE.Vector3(9,0,14),speed:0,active:false,voice:'zayed7',restless:0};
+  mobs.falcon={m:place('falcon',0,-30),home:new THREE.Vector3(0,0,-30),active:false,state:'idle',t:0,eye:0};
+  for(const k in mobs){ const m=mobs[k].m; if(m){ m.userData.k=k; m.traverse(o=>{ if(o.isMesh){ o.frustumCulled=false; } }); } }
+}
+// ---------- state ----------
+const P={pos:new THREE.Vector3(0,1.62,-6.2),yaw:0,pitch:0,vy:0,stam:1,flash:false,bat:100,dead:false,won:false,sprint:false};
+let started=false,locked=false,tGame=0,hourT=0,booting=0,boot=0,promptNow='',capT=0,fear=0;
+const keys={}; addEventListener('keydown',e=>{keys[e.code]=true; if(e.code==='KeyF'&&started&&!P.dead&&!P.won&&powered|true){P.flash=!P.flash; thump(900,.05,.1);} }); addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('mousemove',e=>{ if(!locked) return; P.yaw-=e.movementX*.0022; P.pitch=Math.max(-1.35,Math.min(1.35,P.pitch-e.movementY*.0022)); });
+document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===R.domElement});
+function setObj(t){ $('obj').textContent=t; }
+function caption(t,s=3){ $('cap').textContent=t; capT=s; }
+$('go').onclick=()=>{ audioInit(); ['zayed2','zayed7','zayed1','falcon_guard','bonnie4'].forEach(loadSound); $('title').classList.add('hide'); started=true; R.domElement.requestPointerLock(); reset(); };
+$('again').onclick=()=>{ $('end').classList.add('hide'); R.domElement.requestPointerLock(); reset(); };
+R.domElement.addEventListener('click',()=>{ if(started&&!P.dead&&!P.won) R.domElement.requestPointerLock(); });
+function reset(){
+  P.pos.set(0,1.62,-6.2); P.yaw=Math.PI; P.pitch=0; P.dead=false; P.won=false; P.flash=false; P.bat=100; P.stam=1; powered=false; lightK=0; boot=0; tGame=0; hourT=0;
+  for(const k in mobs){ const o=mobs[k]; o.m.position.copy(o.home); o.m.visible=true; o.m.rotation.y=Math.PI; }
+  mobs.zayed.active=true; mobs.cat.active=true; mobs.taffy.active=false; mobs.taffy.restless=0; mobs.cat.target=null; mobs.falcon.active=false; mobs.falcon.state='idle'; mobs.falcon.m.position.set(0,0,-30); eyeGlow.intensity=0;
+  lamps.forEach(l=>{l.color.set(0xff1a10); l.intensity=10}); amb.color.set(0x402020); amb.intensity=.35; scene.fog.density=.055;
+  setObj('The power is down. Find the generator in the east hall (follow the red light) and hold E to boot it.'); caption('Power outage. Everything is dark.',5);
+}
+function face(o,target){ const d=target.clone().sub(o.m.position); o.m.rotation.y=Math.atan2(d.x,d.z); }
+const v1=new THREE.Vector3(),fr=new THREE.Frustum(),pm=new THREE.Matrix4();
+function visibleToPlayer(m,h=1.8){ cam.updateMatrixWorld(); pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm); v1.copy(m.position); v1.y=h; return fr.containsPoint(v1); }
+function clearLOS(a,b){ return true; }
+function kill(who){ if(P.dead) return; P.dead=true; document.exitPointerLock(); const o=mobs[who]; face(o,P.pos); scream(); say(o.voice||'zayed2',1); $('flash').style.opacity=1; setTimeout(()=>{$('flash').style.transition='opacity .6s'; $('flash').style.opacity=0;},120);
+  jump={who,t:0}; }
+let jump=null;
+function win(){ P.won=true; document.exitPointerLock(); $('et').textContent='6 AM'; $('es').textContent='You survived the night. (Prototype: Nights 2-5, the Falcon night and the full cutscenes are in the Unity project.)'; $('end').classList.remove('hide'); $('again').textContent='PLAY AGAIN'; }
+function die(){ $('et').textContent='YOU DIED'; $('es').textContent=({zayed:'Zayed only moves when you are not looking.',cat:'Bubbles heard you run.',taffy:'Taffy got out. Close his curtain in time.',falcon:'Do not look away from his eyes for too long.'})[jump.who]; $('end').classList.remove('hide'); $('again').textContent='TRY AGAIN'; }
+// ---------- loop ----------
+const clock=new THREE.Clock(); let stepT=0,heart=0; const wp=[[-9,7],[0,7],[9,7],[-16,7],[16,7],[0,1.5],[-8,-2],[8,-2],[0,-5]];
+function update(dt){
+  if(!started||P.dead||P.won){ if(jump){ jump.t+=dt; const o=mobs[jump.who],f=o.m.position.clone().add(new THREE.Vector3(Math.sin(o.m.rotation.y)*.9,2.2,Math.cos(o.m.rotation.y)*.9)); cam.position.lerp(f,Math.min(1,dt*9)); cam.lookAt(o.m.position.x,o.m.position.y+2.4,o.m.position.z); o.m.rotation.x=Math.sin(jump.t*40)*.04; if(jump.t>1.5&&!$('end').classList.contains('hide')===false){ die(); jump=null; } } return; }
+  // movement
+  const f=(keys.KeyW?1:0)-(keys.KeyS?1:0), s=(keys.KeyD?1:0)-(keys.KeyA?1:0); const moving=f||s;
+  P.sprint=keys.ShiftLeft&&P.stam>.05&&moving; P.stam=Math.max(0,Math.min(1,P.stam+(P.sprint?-.22:.14)*dt));
+  const sp=(P.sprint?5.2:3.0)*dt; const dx=(Math.sin(P.yaw)*f*(-1)+Math.cos(P.yaw)*s*-1*-1), dz=0;
+  const fwd=new THREE.Vector3(-Math.sin(P.yaw),0,-Math.cos(P.yaw)), right=new THREE.Vector3(Math.cos(P.yaw),0,-Math.sin(P.yaw));
+  const mv=fwd.multiplyScalar(f).add(right.multiplyScalar(s)); if(mv.lengthSq()>0){ mv.normalize().multiplyScalar(sp); const np=P.pos.clone().add(mv); np.x=Math.max(-22.5,Math.min(22.5,np.x)); np.z=Math.max(-8.4,Math.min(16,np.z));
+    // simple solid objects: desk, stage edge
+    if(!(Math.abs(np.x)<1.7&&Math.abs(np.z+7.5)<.9)) P.pos.x=np.x, P.pos.z=np.z; }
+  P.pos.y=1.62+(moving?Math.sin(tGame*(P.sprint?13:8.5))*.045:0)+Math.sin(tGame*1.4)*.006;
+  if(moving){ stepT-=dt*(P.sprint?1.9:1); if(stepT<=0){ stepT=.52; thump(70+Math.random()*20,.12,P.sprint?.35:.18); } }
+  cam.position.copy(P.pos); cam.rotation.set(P.pitch,P.yaw,0);
+  // flashlight
+  if(P.flash){ P.bat-=dt*1.2; if(P.bat<=0){ P.bat=0; P.flash=false; caption('Flashlight battery is dead.',2);} }
+  flash.intensity=P.flash? (260*(P.bat<18?(Math.random()>.2?1:.2):1)) :0;
+  $('bat').textContent='FLASHLIGHT '+Math.round(P.bat)+'%'+(P.flash?'  ON':'');
+  // lighting transition (red emergency -> warm after power)
+  const target=powered?1:0; lightK+= (target-lightK)*Math.min(1,dt*(powered&&lightK<.97?1.5:3)); let flick=1; if(powered&&lightK<.9) flick=Math.random()>.35?1:.25;
+  const warm=new THREE.Color(0xffcf94), red=new THREE.Color(0xff1a10);
+  lamps.forEach((l,i)=>{ l.color.copy(red).lerp(warm,lightK); l.intensity=(10+lightK*(i<8?20:6))*flick*(mobs.falcon.surge?0:1); });
+  amb.intensity=.35+lightK*.55; scene.fog.density=.055-lightK*.02;
+  // interaction
+  promptNow=''; let hold=false; const dGen=P.pos.distanceTo(new THREE.Vector3(genPos.x,P.pos.y,genPos.z));
+  if(!powered&&dGen<3.2){ promptNow='Hold E to boot the generator'; hold=keys.KeyE; boot=hold?boot+dt:Math.max(0,boot-dt*2); $('bar').style.display='block'; $('bar').firstElementChild.style.width=Math.min(100,boot/3.5*100)+'%'; noise(.1,hold?.08:0,300);
+    if(boot>=3.5){ powered=true; setObj('Power restored. Survive until 6 AM. Keep Taffy\'s curtain closed (hold E near it).'); caption('Power restored.',3); thump(45,1.2,.9); noise(.7,.4,800); hourT=0; } }
+  else { $('bar').style.display='none'; boot=0; }
+  const dC=curtainC? P.pos.distanceTo(new THREE.Vector3(9,P.pos.y,12.1)):99;
+  if(powered&&dC<5.5&&mobs.taffy.active==false){ promptNow='Hold E to close Taffy\'s curtain'; if(keys.KeyE){ mobs.taffy.restless=Math.max(0,mobs.taffy.restless-30*dt); $('bar').style.display='block'; $('bar').firstElementChild.style.width=Math.max(0,100-mobs.taffy.restless/100*100)+'%'; } }
+  $('prompt').textContent=promptNow;
+  // clock
+  if(powered&&!mobs.falcon.surge){ hourT+=dt; } const night=Math.min(1,hourT/300), hr=Math.floor(night*6); $('clock').textContent=(hr==0?'12':hr)+' AM'; if(night>=1) return win();
+  // ---- AI ----
+  const diff=1+night*1.2;
+  // Zayed: weeping angel
+  const z=mobs.zayed; if(powered&&z.active){ const seen=visibleToPlayer(z.m,2.0)&&P.pos.distanceTo(z.m.position)<40; if(!seen){ const d=P.pos.clone().sub(z.m.position); d.y=0; const dist=d.length(); if(dist>0) z.m.position.add(d.normalize().multiplyScalar(Math.min(dist,(.9+.7*diff)*dt))); face(z,P.pos); if(dist<1.5) return kill('zayed'); } else { z.m.rotation.y+=0; } }
+  // Bubbles: lured by running noise
+  const c=mobs.cat; if(powered&&c.active){ if(P.sprint) { c.target=P.pos.clone(); c.wait=6; } c.wait-=dt;
+    if(!c.target||c.wait<=0){ if(!c.t2||c.m.position.distanceTo(c.t2)<1){ const w=wp[Math.floor(Math.random()*wp.length)]; c.t2=new THREE.Vector3(w[0],0,w[1]); } c.target=c.t2; }
+    const d=c.target.clone().sub(c.m.position); d.y=0; const dist=d.length(); const sp=(c.target===c.t2?1.3:2.9+.6*diff); if(dist>.2) c.m.position.add(d.normalize().multiplyScalar(sp*dt)); face(c,c.target);
+    const dp=P.pos.clone().sub(c.m.position); dp.y=0; if(dp.length()<1.4) return kill('cat'); }
+  // Taffy: restless unless his curtain is closed by the player
+  const t=mobs.taffy; if(powered){ if(!t.active){ t.restless+=dt*(2.2+night*2.4); if(t.restless>=100){ t.active=true; if(curtainC){ curtainC.visible=false;} caption('Taffy is out!',3); say('zayed7',1);} } else { const d=P.pos.clone().sub(t.m.position); d.y=0; const dist=d.length(); t.m.position.add(d.normalize().multiplyScalar((2.3+.5*diff)*dt)); face(t,P.pos); if(dist<1.4) return kill('taffy'); } }
+  // Falcon: night-5 surge at 4 AM (lights out, he stands behind you; eye contact makes him vanish; look away too long and he lunges)
+  const fa=mobs.falcon; if(powered&&hr>=4&&fa.state==='idle'){ fa.state='appear'; fa.t=0; fa.surge=true; caption('The lights surge and go out.',3); noise(1,.5,600); thump(35,1.6,1); setObj('Do not look into his eyes for long. Look away and he comes back.'); }
+  if(fa.surge){ lamps.forEach(l=>l.intensity=0); amb.intensity=.04; eyeGlow.intensity=0; fa.t+=dt;
+    const behind=()=>{ const d=new THREE.Vector3(Math.sin(P.yaw),0,Math.cos(P.yaw)); fa.m.position.copy(P.pos).addScaledVector(d,6.5); fa.m.position.y=0; face(fa,P.pos); };
+    if(fa.state==='appear'&&fa.t>2){ behind(); fa.state='stand'; fa.t=0; fa.eye=0; say('falcon_guard',1); caption('It be the night guard!',2.5); }
+    if(fa.state==='stand'){ eyeGlow.position.set(fa.m.position.x,2.9,fa.m.position.z); eyeGlow.intensity=2.2+Math.random()*.4; const toF=fa.m.position.clone().sub(P.pos).setY(0).normalize(); const lookV=new THREE.Vector3(-Math.sin(P.yaw),0,-Math.cos(P.yaw)); const looking=toF.dot(lookV)>.93;
+      fa.m.position.addScaledVector(toF.clone().negate(),0); const dist=fa.m.position.distanceTo(P.pos); if(looking){ fa.eye+=dt; if(fa.eye>.3){ fa.state='gone'; fa.t=0; fa.m.visible=false; eyeGlow.intensity=0; noise(.4,.3,3000); } } else { fa.eye=Math.max(0,fa.eye-dt); fa.m.position.addScaledVector(toF.negate(),0); const d2=P.pos.clone().sub(fa.m.position).setY(0); fa.m.position.add(d2.normalize().multiplyScalar(Math.min(d2.length(),(1.2+.5*(hr-3))*dt))); face(fa,P.pos); if(d2.length()<1.5) return kill('falcon'); } }
+    if(fa.state==='gone'&&fa.t>3){ behind(); fa.m.visible=true; fa.state='stand'; fa.t=0; fa.eye=0; thump(50,.5,.7); }
+    if(hr>=5||night>=1){ fa.surge=false; fa.state='left'; fa.m.visible=false; eyeGlow.intensity=0; } }
+  // fear / ambience
+  let near=99; for(const k in mobs){ const o=mobs[k]; if(o.m.visible&&(o.active||k==='zayed'||k==='falcon')&&powered) near=Math.min(near,o.m.position.distanceTo(P.pos)); }
+  fear=Math.max(0,1-near/12); heart-=dt*(1+fear*2.6); if(heart<=0&&fear>.05){ heart=.9; thump(55,.18,.35*fear); setTimeout(()=>thump(48,.15,.22*fear),160); }
+  if(hum) hum.gain.value=.04+fear*.08;
+  // character idle animation (breathing sway, stage mannequins don't walk-bob)
+  for(const k in mobs){ const o=mobs[k]; if(!o.m.visible) continue; const mv=o.last? o.m.position.distanceTo(o.last):0; o.last=o.m.position.clone(); const bob=mv>0.001; o.m.position.y=bob?Math.abs(Math.sin(tGame*7+k.length))*.05:0; o.m.rotation.z=Math.sin(tGame*(bob?5:1.1)+k.length)*(bob?.03:.012); }
+  if(capT>0){ capT-=dt; if(capT<=0) $('cap').textContent=''; }
+  tGame+=dt;
+}
+function frame(){ requestAnimationFrame(frame); const dt=Math.min(.05,clock.getDelta()); update(dt); R.render(scene,cam); }
+// ---------- boot ----------
+Promise.all(names.map(load)).then(()=>{ build(); $('load').classList.add('hide'); $('title').classList.remove('hide'); window.__ready=true; frame(); });
+window.__dbg={P,mobs,cam,scene,get powered(){return powered},setPower(v){powered=v},reset};
+</script></body></html>

@@ -1,0 +1,16 @@
+import {chromium} from '/opt/node-tools/node_modules/playwright/index.mjs';
+import http from 'http'; import fs from 'fs'; import path from 'path';
+const root='/home/user/proto_game'; const mime={'.html':'text/html','.glb':'model/gltf-binary','.mp3':'audio/mpeg','.js':'text/javascript'};
+const srv=http.createServer((q,r)=>{ const p=path.join(root,decodeURIComponent(q.url.split('?')[0]).replace(/^\/$/,'/index.html')); fs.readFile(p,(e,d)=>{ if(e){r.writeHead(404);r.end();return;} r.writeHead(200,{'content-type':mime[path.extname(p)]||'application/octet-stream'}); r.end(d); }); }).listen(8321);
+const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--enable-webgl','--ignore-gpu-blocklist','--no-sandbox']}); const pg=await b.newPage({viewport:{width:960,height:540}});
+pg.on('console',m=>{ if(['error','warning'].includes(m.type())) console.log('PAGE',m.type(),m.text().slice(0,200)); }); pg.on('pageerror',e=>console.log('PAGEERR',e.message));
+await pg.goto('http://localhost:8321/index.html'); await pg.waitForFunction('window.__ready',null,{timeout:180000});
+await pg.screenshot({path:'/home/user/proto_game/s_title.png'});
+await pg.evaluate(()=>{document.getElementById('go').click();});
+await pg.waitForTimeout(1500); await pg.screenshot({path:'/home/user/proto_game/s_start.png'});
+const shot=async(n,fn)=>{ await pg.evaluate(fn); await pg.waitForTimeout(1200); await pg.screenshot({path:`/home/user/proto_game/s_${n}.png`}); };
+await shot('gen',()=>{const d=__dbg; d.P.pos.set(16,1.62,-5.5); d.P.yaw=-Math.PI/2; });
+await shot('powered',()=>{const d=__dbg; d.setPower(true); d.P.pos.set(0,1.62,-2); d.P.yaw=Math.PI; });
+await shot('stage',()=>{const d=__dbg; d.P.pos.set(0,1.62,6); d.P.yaw=Math.PI; d.P.flash=true; });
+await shot('camel',()=>{const d=__dbg; d.P.pos.set(-6,1.62,9); d.P.yaw=Math.PI+.7; });
+await b.close(); srv.close();
