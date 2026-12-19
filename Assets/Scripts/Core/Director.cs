@@ -51,6 +51,9 @@ namespace Fnaz.Core
         public Who KilledBy;
         public Mission Phase = Mission.None;
         public float BootProgress;
+        /// <summary>Every night starts with the power down: nothing moves and the clock is frozen until the generator is booted.</summary>
+        public bool Armed, PowerBooted;
+        public float BootSeconds = 4f, SurgeDelay = 4f; float surge = -1f; bool started;
         // Night 5 hourly power fault: engage the reset at the office monitor, wait, then throw the breaker by the main stage.
         public Fault PowerFault = Fault.None;
         public const float ResetHold = 3f, ResetWait = 21f;
@@ -58,7 +61,6 @@ namespace Fnaz.Core
         public int FaultsFixed;
         public float Sanity = 1f, Stationary;
         int lastNode = -1;
-        public const float BootSeconds = 5f;
         bool falconSpawned; float falconWait;
         int lastHour;
 
@@ -74,7 +76,8 @@ namespace Fnaz.Core
             Brains[2] = new GoatBrain(Map, rng);
             Brains[3] = new FalconBrain(Map, rng);
             for (int i = 0; i < Brains.Length; i++) Brains[i].Level = cfg.Levels[i];
-            if (cfg.Levels[(int)Who.Falcon] > 0) Phase = Mission.None;
+            Phase = Mission.GoToGenerator; Armed = false;                         // boot the generator first, every night
+            BootSeconds = cfg.Levels[(int)Who.Falcon] > 0 ? 5f : 3.5f;
         }
 
         public FalconBrain Falcon { get { return (FalconBrain)Brains[3]; } }
@@ -90,15 +93,14 @@ namespace Fnaz.Core
         /// <summary>Night 5: hold at the generator. Returns true when the boot completes.</summary>
         public bool Boot(float dt)
         {
-            if (Phase != Mission.GoToGenerator && Phase != Mission.Booting) return false;
+            if (PowerBooted || (Phase != Mission.GoToGenerator && Phase != Mission.Booting)) return false;
             Phase = Mission.Booting;
             BootProgress += dt / BootSeconds;
             if (BootProgress >= 1f)
             {
-                BootProgress = 1f; Phase = Mission.Dark;
-                Events.Add(new GameEvent(EventKind.BootComplete));
-                Events.Add(new GameEvent(EventKind.LightsOut));
-                Falcon.Arm(); falconWait = 0f;
+                BootProgress = 1f; PowerBooted = true; Armed = true; Events.Add(new GameEvent(EventKind.BootComplete));
+                if (Cfg.Levels[(int)Who.Falcon] > 0) { Phase = Mission.Booting; surge = SurgeDelay; }      // the lights come on... and then the generator overloads
+                else Phase = Mission.None;
                 return true;
             }
             return false;
@@ -128,13 +130,13 @@ namespace Fnaz.Core
         {
             Events.Clear();
             if (Dead || Won) return;
+            if (!started) { started = true; Events.Add(new GameEvent(EventKind.MissionStep, 1)); }
+            if (!Armed) return;                                  // power is down: the clock and the animatronics wait for you
+            if (surge > 0f) { surge -= dt; if (surge <= 0f) { surge = -1f; Phase = Mission.Dark; Events.Add(new GameEvent(EventKind.LightsOut)); Falcon.Arm(); falconWait = 0f; } }
             Elapsed += dt;
             w.Hour = Hour;
             if (Hour != lastHour) { lastHour = Hour; Events.Add(new GameEvent(EventKind.HourChanged, Hour)); }
 
-            // Night 5 mission opens thirty seconds in, after the phone call.
-            if (Cfg.Levels[(int)Who.Falcon] > 0 && Phase == Mission.None && Elapsed > 30f)
-            { Phase = Mission.GoToGenerator; Events.Add(new GameEvent(EventKind.MissionStep, 1)); }
 
             // Night 5: a power fault strikes at the start of every hour after the boot.
             if (Phase == Mission.Dark && Hour > FaultHour() && PowerFault == Fault.None && Hour < Hours)

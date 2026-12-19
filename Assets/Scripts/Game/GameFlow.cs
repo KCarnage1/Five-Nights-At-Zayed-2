@@ -81,7 +81,7 @@ namespace Fnaz.Game
             // reset the world
             for (int i = 0; i < 3; i++) { diner.Curtains[i].Target = 1f; diner.Curtains[i].Strain = 0f; }
             if (diner.Vent != null) diner.Vent.Close();
-            diner.Door.Closed = false; diner.SetDark(false); diner.SetPowerOut(false); foreach (var b in diner.Barricades) b.SetActive(false);
+            diner.Door.Closed = false; diner.SetPowerOut(false); diner.SetLighting(Lighting.Emergency); foreach (var b in diner.Barricades) b.SetActive(false);
             foreach (var p in diner.Pickups) { p.Taken = false; p.gameObject.SetActive(true); }
             diner.GeneratorLight.color = new Color(0.4f, 1f, 0.5f); diner.BreakerLight.enabled = false;
             player.gameObject.SetActive(true); player.Cc.enabled = false; player.transform.position = new Vector3(0, 0, -6.2f); player.Cc.enabled = true;
@@ -89,7 +89,7 @@ namespace Fnaz.Game
             player.Look(0, 0); player.Cam.enabled = true; menuCam.gameObject.SetActive(false);
             world.Hiding = -1; world.Distraction = -1; canLeave = false; callPlayed = false; callRinging = false; callT = 6f; endingStarted = false; falconArmedYaw = false;
             for (int i = 0; i < 3; i++) lockerUses[i] = 0; prevExhausted = false; tableT = 0f; campAwarded = false;
-            objective = ""; hud.ClearSubs(); hud.Fade = 1f; state = S.Card; cardT = 0f; Cursor.lockState = CursorLockMode.None; audio.SilenceAll();
+            objective = "The power is down. Boot the generator in the east hall."; hud.ClearSubs(); hud.Fade = 1f; state = S.Card; cardT = 0f; Cursor.lockState = CursorLockMode.None; audio.SilenceAll();
         }
 
         static string[] Concat(string[] a, string[] b) { var l = new List<string>(a); l.AddRange(b); return l.ToArray(); }
@@ -227,9 +227,9 @@ namespace Fnaz.Game
 
             // flashlight, battery, glass
             if (Input.GetKeyDown(KeyCode.F)) { dir.SetFlash(!dir.FlashOn); audio.Play2D("click", 0.6f); }
-            if (Input.GetKeyDown(KeyCode.R) && player.Batteries > 0 && dir.Battery < 99f) { player.Batteries--; dir.Battery = 100f; audio.Play2D("click", 0.8f); hud.ShowToast("Battery replaced"); }
+            if (Input.GetKeyDown(KeyCode.R) && player.Batteries > 0 && dir.Battery < 99f) { player.Batteries--; dir.Battery = 100f; player.PlaySwap(); audio.Play2D("click", 0.8f); hud.ShowToast("Battery replaced"); }
             if (Input.GetKeyDown(KeyCode.G) && player.Glasses > 0 && !hiding) ThrowGlass();
-            player.SetFlash(dir.FlashOn, dir.Battery / 100f);
+            player.SetFlash(dir.FlashOn, dir.Battery / 100f); player.Viewmodel(dt, Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y"), dir.FlashOn, dir.Battery / 100f);
 
             // interaction
             Interactable ia = hiding ? null : player.Probe();
@@ -324,7 +324,7 @@ namespace Fnaz.Game
             float len = audio.Voice(clip, 1f); string cap = Content.Caption(clip, info.Caption);
             if (len <= 0f) { hud.Subtitle(cap, 6f); }
             else foreach (var c in Content.Chunks(cap, len)) hud.Subtitle(c.Key, c.Value);
-            if (!customNight) objective = info.Goal; else objective = "Survive until 6 AM.";
+            if (dir.PowerBooted) objective = customNight ? "Survive until 6 AM." : info.Goal;
         }
 
         // ===== hiding =====================================================================================
@@ -366,10 +366,10 @@ namespace Fnaz.Game
                 case EventKind.CurtainBreak: if (diner.Vent != null && (customNight || night >= 2)) { diner.Vent.Open(); audio.PlayAt("slam", diner.Vent.transform.position, 0.8f, 0.8f, 30f); } diner.Curtains[e.A].Target = 1f; audio.PlayAt("swish", diner.Curtains[e.A].transform.position, 1f, 0.8f, 30f); hud.ShowToast(Content.CurtainNames[e.A] + " flew open!"); break;
                 case EventKind.Released: { var v = views[e.A]; v.Bark(e.A == 0 ? "zayed2" : e.A == 1 ? "bonnie2" : "foxy1"); hud.Static = 0.15f; break; }
                 case EventKind.PowerOut: if (e.A == 0) { audio.Play2D("power", 1f); hud.ShowToast("The power died."); diner.SetPowerOut(true); } else { audio.Play2D("power", 1f); diner.SetDark(true, 0.03f); diner.BreakerLight.enabled = true; hud.ShowToast("Power fault! Reset it at the monitor."); objective = "Hold E at the office monitor, wait, then throw the breaker by Stage C."; } break;
-                case EventKind.BootComplete: Achievements.Unlock("lights"); audio.Play2D("power", 1f); bootYaw = player.Yaw; falconArmedYaw = true; objective = "Run. Do not look back."; break;
-                case EventKind.LightsOut: diner.SetDark(true, 0.1f); diner.GeneratorLight.color = new Color(1f, 0.15f, 0.1f); hud.Flash = 0.6f; hud.FlashColor = Color.black; break;
+                case EventKind.BootComplete: Achievements.Unlock("lights"); audio.Play2D("power", 1f); diner.StartPowerUp(); hud.ShowToast("Power restored"); objective = (dir.Cfg.Levels[3] > 0) ? "Get back to the office." : (customNight ? "Survive until 6 AM." : Content.Nights[Mathf.Clamp(night - 1, 0, 4)].Goal); break;
+                case EventKind.LightsOut: diner.SetLighting(Lighting.Out); diner.SetDark(true, 0.1f); bootYaw = player.Yaw; falconArmedYaw = true; objective = "Run. Do not look back."; audio.Play2D("power", 1f); diner.GeneratorLight.color = new Color(1f, 0.15f, 0.1f); hud.Flash = 0.6f; hud.FlashColor = Color.black; break;
                 case EventKind.MissionStep:
-                    if (e.A == 1) { objective = "Go to the generator room (east hall) and hold E to boot the power."; }
+                    if (e.A == 1) { objective = "The power is down. Boot the generator in the east hall (hold E)."; }
                     if (e.A == 4) { diner.SetDark(true, 0.1f); diner.BreakerLight.enabled = false; objective = "Survive until 6 AM."; }
                     break;
                 case EventKind.FalconSpawn: StartFalconEntrance(); break;

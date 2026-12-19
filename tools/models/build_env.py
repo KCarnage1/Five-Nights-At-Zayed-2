@@ -1,7 +1,7 @@
 """Set-dressing kit: modelled, textured props for the diner. Each prop is its own GLB (and FBX for Unity).
 Facing: front is -Y in Blender (+Z in glTF/Unity). Animated parts are separate named nodes: VentGrate, DoorPanel, Handset, LockerDoor, PanelDoor, Lever, SlatL*/SlatR*."""
 import sys, os, math, random
-sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit
 from kit import *
 random.seed(11)
@@ -85,16 +85,50 @@ def stage():
     export("stage", r)
 
 def curtain():
-    r = new("Curtain"); vel = tmat("Velvet", "velvet.png", .85)
-    n = 9; w = 6.0 / (2 * n)
+    """Stage curtain: 9 + 9 deep-pleated velvet slats (separate nodes SlatL#/SlatR# so the game can slide and bulge them), valance with tassels, rod and rings."""
+    r = new("Curtain")
+    from build_map import pbr
+    vel = pbr("Velvet", "velour_velvet", 1.1, tint=(0.85, 0.07, 0.11), px=1024)
+    gold = mat("Gold", (.85, .62, .2), .3, .9); rope = mat("Rope", (.85, .7, .35), .6)
+    n = 9; w = 6.0 / (2 * n); rng = random.Random(4)
     for side, nm in ((-1, "L"), (1, "R")):
         for i in range(n):
-            bm = bmesh.new(); bm.loops.layers.uv.new("UVMap"); bmesh.ops.create_grid(bm, x_segments=10, y_segments=24, size=.5, calc_uvs=True)
-            for v in bm.verts: v.co.z += math.sin(v.co.x * math.tau * 2.0) * .028      # pleat depth
-            o = mesh_obj(f"Slat{nm}{i}", bm); o.rotation_euler = (math.pi / 2, 0, 0); o.scale = (w * 1.2, 3.2, 1); o.location = (side * (i + .5) * w, 0, 1.8)
-            kit._finish(o, vel, None, True, 0); o.data.polygons.foreach_set("use_smooth", [True] * len(o.data.polygons))
-    cyl("Rod", (0, 0, 3.42), .03, 6.4, mat("Rod", (.8, .65, .2), .3, .9), 16, (0, math.pi / 2, 0))
-    for s in (-1, 1): sphere(f"Finial{s}", (s * 3.2, 0, 3.42), .07, mat("Gold", (.9, .7, .2), .3, .9), None, 16, 10)
+            bm = bmesh.new(); uvl = bm.loops.layers.uv.new("UVMap"); bmesh.ops.create_grid(bm, x_segments=18, y_segments=64, size=.5, calc_uvs=True)
+            ph = rng.random() * 6.28; amp0 = .016 + rng.random() * .006; sag = rng.random() * .05
+            for v in bm.verts:
+                x, y = v.co.x, v.co.y + .5                                       # x in -.5..5, y in 0..1 (top to bottom reversed below)
+                t = 1.0 - y                                                      # 0 at the rod, 1 at the hem
+                amp = amp0 + (.062 - amp0) * t ** 1.4                            # pleats deepen toward the hem like hanging cloth
+                fold = math.sin((x * 2.0 * 2 * math.pi) + ph) * amp + math.sin((x * 2.0 * 4 * math.pi) + ph * 1.7) * amp * .22
+                lowf = math.sin(y * 5 + ph) * .012 * t
+                v.co.z = fold + lowf + sag * t * x                               # depth (becomes -Y front)
+                v.co.y = -(t) * 3.1                                              # hang down from 0 to -3.1
+                v.co.x = x * w * 1.28
+                if t > .93: v.co.y -= (math.sin(x * 12 + ph) * .5 + .5) * .06 * (t - .93) / .07   # scalloped hem
+            o = mesh_obj(f"Slat{nm}{i}", bm); o.rotation_euler = (math.pi / 2, 0, 0); o.location = (side * (i + .5) * w, 0.0, 3.32)
+            kit._finish(o, vel, None, True, 0)
+    cyl("Rod", (0, 0, 3.4), .028, 6.5, gold, 20, (0, math.pi / 2, 0))
+    for s_ in (-1, 1): sphere(f"Finial{s_}", (s_ * 3.28, 0, 3.4), .06, gold, None, 18, 12)
+    for k in range(18):   # rings on the rod
+        x = -2.85 + k * (5.7 / 17)
+        bm = bmesh.new(); bmesh.ops.create_circle(bm, cap_ends=False, radius=.05, segments=20)
+        # tiny torus via solidify
+        o = mesh_obj(f"Ring{k}", bm); o.rotation_euler = (0, math.pi / 2, 0); o.location = (x, 0, 3.4)
+        md = o.modifiers.new("w", 'WIREFRAME'); md.thickness = .012; kit._finish(o, gold, None, True, 0)
+    # scalloped valance: a swag between each pair of rings, trimmed with a fringe
+    cloth = vel
+    for sw in range(6):
+        x0 = -3.0 + sw; bm = bmesh.new(); uvl = bm.loops.layers.uv.new("UVMap"); bmesh.ops.create_grid(bm, x_segments=20, y_segments=8, size=.5, calc_uvs=True)
+        for v in bm.verts:
+            u = v.co.x + .5; vv = v.co.y + .5
+            v.co.x = x0 + u * 1.0; sagc = math.sin(u * math.pi) * .26; v.co.z = 3.34 - vv * (.26 + sagc * .7) - 0.0
+            v.co.y = -.06 - (1 - vv) * .06 - math.sin(u * math.pi) * .04 * (1 - vv)
+        o = mesh_obj(f"Swag{sw}", bm); kit._finish(o, cloth, None, True, 0)
+        for k in range(14):
+            u = k / 13; zz = 3.34 - (.26 + math.sin(u * math.pi) * .26 * .7)
+            cone(f"Fringe{sw}_{k}", (x0 + u, -.08, zz - .05), .012, .004, .1, rope, None, 8, (math.pi, 0, 0))
+        tz = 3.34 - (.26 + .26 * .7) - .05
+        cone(f"Tassel{sw}", (x0 + .5, -.1, tz - .04), .035, .008, .22, rope, None, 10, (math.pi, 0, 0)); sphere(f"TasselBall{sw}", (x0 + .5, -.1, tz + .04), .035, rope, None, 12, 8)
     export("curtain", r)
 
 def poster(who):

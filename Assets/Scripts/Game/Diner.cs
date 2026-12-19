@@ -49,6 +49,8 @@ namespace Fnaz.Game
         }
     }
 
+    public enum Lighting { Lit, Emergency, Out }
+
     /// <summary>The sliding office door.</summary>
     public sealed class DoorView : MonoBehaviour
     {
@@ -104,6 +106,7 @@ namespace Fnaz.Game
         public Renderer MonitorRenderer; public VentView Vent;
         /// <summary>Modelled props from Resources/Models/Props (made by tools/models/build_env.py). Falls back to plain shapes when missing.</summary>
         public static bool UseModels = true;
+        public readonly List<Light> Emergency = new List<Light>(); float powerUpT = -1f;
         public readonly Dictionary<string, Transform> CamSpots = new Dictionary<string, Transform>();
         public const float Wall = 3.4f;
 
@@ -138,7 +141,11 @@ namespace Fnaz.Game
             // Doorways (gaps in walls): dining<->kitchen, dining<->storage, storage<->hall, dining<->office
             BuildWalls();
             BuildStages(); BuildTables(); BuildOffice(); BuildKitchen(); BuildStorage(); BuildHall(); BuildDecor();
-            BuildLockers(); BuildPickups(); BuildCamSpots(); BuildBarricades();
+            BuildLockers(); BuildPickups(); BuildCamSpots(); BuildBarricades(); BuildEmergency();
+            // the modelled architecture replaces the plain boxes visually; the boxes stay as invisible colliders
+            if (Place("diner_shell", Vector3.zero, 0f) != null)
+                foreach (var r in Root.GetComponentsInChildren<Renderer>())
+                { string n = r.gameObject.name; if (n.EndsWith("Floor") || n.EndsWith("Ceiling") || n == "Wall" || n.Contains("Lintel")) r.enabled = false; }
         }
 
         // ---- shell --------------------------------------------------------------------------------
@@ -433,6 +440,39 @@ namespace Fnaz.Game
                 var t = Prim.Pivot("Cam " + names[i], Root, pos[i]); t.LookAt(look[i]); CamSpots[names[i]] = t;
                 Prim.Cube("CamBody", t, Vector3.zero, new Vector3(0.25f, 0.2f, 0.4f), darkM);
             }
+        }
+
+        void BuildEmergency()
+        {
+            // dim red emergency lamps: all that is lit while the power is down
+            Vector3[] at = { new Vector3(-13.3f, 2.9f, 3f), new Vector3(13.3f, 2.9f, 3f), new Vector3(-13.3f, 2.9f, 12f), new Vector3(13.3f, 2.9f, 12f), new Vector3(0f, 2.9f, 16.5f), new Vector3(0f, 2.9f, 0.6f),
+                             new Vector3(-19f, 2.9f, 7f), new Vector3(19f, 2.9f, 7f), new Vector3(19f, 2.9f, -3f), new Vector3(19f, 2.9f, -7f), new Vector3(0f, 2.9f, -4f) };
+            foreach (var p in at)
+            {
+                var g = new GameObject("EmergencyLamp"); g.transform.SetParent(Root, false); g.transform.localPosition = p;
+                var l = g.AddComponent<Light>(); l.type = LightType.Point; l.color = new Color(1f, 0.1f, 0.06f); l.range = 8f; l.intensity = 0.9f; Emergency.Add(l);
+                Prim.Cyl("Housing", g.transform, Vector3.zero, new Vector3(0.22f, 0.04f, 0.22f), darkM); Prim.Sphere("Lens", g.transform, new Vector3(0, -0.05f, 0), new Vector3(0.2f, 0.1f, 0.2f), Mats.Emissive(new Color(1f, 0.1f, 0.06f), 3f));
+            }
+        }
+
+        public void SetLighting(Lighting l)
+        {
+            powerUpT = -1f;
+            foreach (var f in Flickers) { f.Dead = l == Lighting.Out; f.Dim = l == Lighting.Lit ? 1f : 0f; }
+            foreach (var e in Emergency) e.enabled = l == Lighting.Emergency;
+        }
+
+        /// <summary>The lights stutter on, one flicker at a time, once the generator is up.</summary>
+        public void StartPowerUp() { powerUpT = 0f; foreach (var f in Flickers) f.Dead = false; }
+
+        void Update()
+        {
+            if (powerUpT < 0f) return;
+            powerUpT += Time.deltaTime; float t = powerUpT; float dim;
+            if (t < 0.5f) dim = 0f; else if (t < 0.65f) dim = 0.9f; else if (t < 0.95f) dim = 0f; else if (t < 1.1f) dim = 0.55f; else if (t < 1.35f) dim = 0.05f; else if (t < 2.1f) dim = 0.7f + 0.3f * Mathf.PerlinNoise(t * 30f, 1f) * (Mathf.PerlinNoise(t * 9f, 4f) > 0.35f ? 1f : 0f); else dim = 1f;
+            foreach (var f in Flickers) f.Dim = dim;
+            if (t > 1.3f) foreach (var e in Emergency) e.enabled = false;
+            if (t > 2.3f) { powerUpT = -1f; foreach (var f in Flickers) f.Dim = 1f; }
         }
 
         // ---- runtime state --------------------------------------------------------------------------------

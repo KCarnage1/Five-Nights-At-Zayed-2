@@ -8,6 +8,8 @@ static class Program
     static int fails;
     static void Check(bool ok, string what) { if (!ok) { fails++; Console.WriteLine("FAIL: " + what); } else Console.WriteLine("ok:   " + what); }
 
+    static void PowerUp(Director d) { for (int i = 0; i < 200 && !d.Armed; i++) d.Boot(0.05f); }
+
     static World NewWorld(DinerMap m)
     {
         var w = new World(); w.PlayerPos = m.Pos[DinerMap.Office]; w.PlayerNode = DinerMap.Office; w.InOffice = true; return w;
@@ -19,6 +21,7 @@ static class Program
     {
         var d = new Director(NightConfig.ForNight(night), seed);
         var w = NewWorld(d.Map);
+        for (int i = 0; i < 200 && !d.Armed; i++) d.Boot(0.05f);      // power first
         if (smart) for (int i = 0; i < 3; i++) d.SetCurtain(i, true);
         float dt = 0.05f;
         while (!d.Dead && !d.Won && d.Elapsed < 600)
@@ -61,11 +64,11 @@ static class Program
         Check(m.NodeBehind(new V2(0, 7), new V2(0, 1), 5f, 14f) != DinerMap.StageB, "node behind player is not in front");
 
         // --- stage curtains / grace ---
-        var d0 = new Director(NightConfig.ForNight(3), 7); var w0 = NewWorld(d0.Map);
+        var d0 = new Director(NightConfig.ForNight(3), 7); var w0 = NewWorld(d0.Map); Check(!d0.Armed && d0.Phase == Mission.GoToGenerator, "every night starts with the power down"); for (int i = 0; i < 100; i++) d0.Tick(0.05f, w0); Check(d0.Elapsed == 0f, "the clock waits for the generator"); PowerUp(d0);
         for (int i = 0; i < 400; i++) d0.Tick(0.05f, w0);
         Check(d0.Elapsed >= 19.9f, "clock advances");
         // closed curtain breaks after enough time without tightening
-        var d1 = new Director(NightConfig.ForNight(2), 9); var w1 = NewWorld(d1.Map);
+        var d1 = new Director(NightConfig.ForNight(2), 9); var w1 = NewWorld(d1.Map); PowerUp(d1);
         d1.SetCurtain(0, true); bool broke = false; float t1 = 0;
         while (t1 < 600 && !broke) { d1.Tick(0.1f, w1); t1 += 0.1f; foreach (var e in d1.Events) if (e.Kind == EventKind.CurtainBreak && e.A == 0) broke = true; d1.SetCurtain(1, true); d1.SetCurtain(2, true); d1.SetDoor(true); if (d1.Dead) break; }
         Check(broke || d1.Dead, "untended closed curtain eventually breaks");
@@ -75,7 +78,7 @@ static class Program
         Check(d2.Curtains[0].Pressure == 0f, "tighten resets pressure");
 
         // --- camel freezes when seen ---
-        var d3 = new Director(NightConfig.ForNight(1), 5); var w3 = new World(); w3.PlayerPos = new V2(0, 6); w3.PlayerNode = DinerMap.DiningC; w3.Facing = new V2(-1, 0);
+        var d3 = new Director(NightConfig.ForNight(1), 5); PowerUp(d3); var w3 = new World(); w3.PlayerPos = new V2(0, 6); w3.PlayerNode = DinerMap.DiningC; w3.Facing = new V2(-1, 0);
         d3.Brains[0].Release(d3.Events); var camel = d3.Brains[0]; V2 start = camel.Pos;
         for (int i = 0; i < 2000; i++) { w3.Seen[0] = true; d3.Tick(0.05f, w3); if (d3.Dead) break; }
         Check(V2.Distance(start, camel.Pos) < 0.01f, "camel never moves while watched");
@@ -85,10 +88,11 @@ static class Program
         // --- falcon gaze: eye contact -> vanish ~3s -> return ---
         var cfg = NightConfig.ForNight(5); cfg.Levels[0] = cfg.Levels[1] = cfg.Levels[2] = 0; var d4 = new Director(cfg, 11); var w4 = new World();
         w4.PlayerPos = new V2(0, 7); w4.PlayerNode = DinerMap.DiningC; w4.Facing = new V2(0, 1);
-        for (int i = 0; i < 700; i++) d4.Tick(0.05f, w4); // 35 s: mission opens
-        Check(d4.Phase == Mission.GoToGenerator, "night 5 mission opens after the call");
+        Check(d4.Phase == Mission.GoToGenerator, "night 5 starts with the generator mission");
         bool boot = false; for (int i = 0; i < 200 && !boot; i++) boot = d4.Boot(0.05f);
-        Check(boot && d4.Dark, "holding at the generator boots the power and the lights go out");
+        Check(boot && d4.PowerBooted && !d4.Dark, "booting restores the power first");
+        for (int i = 0; i < 100; i++) d4.Tick(0.05f, w4);
+        Check(d4.Dark, "then the surge blacks everything out");
         w4.LookedBehind = true; d4.Tick(0.05f, w4); w4.LookedBehind = false;
         var fal = d4.Falcon; Check(fal.State == BState.Chasing, "falcon spawns behind you");
         float vanish = 0; bool vanished = false, returned = false;
@@ -103,8 +107,7 @@ static class Program
 
         // --- falcon blocked by closed door ---
         var d5 = new Director(cfg, 13); var w5 = NewWorld(d5.Map); w5.DoorClosed = true;
-        for (int i = 0; i < 700; i++) d5.Tick(0.05f, w5);
-        for (int i = 0; i < 200; i++) d5.Boot(0.05f);
+        PowerUp(d5); for (int i = 0; i < 100; i++) d5.Tick(0.05f, w5);
         d5.SetDoor(true); w5.LookedBehind = true;
         float surv = 0; while (!d5.Dead && surv < 60) { d5.Tick(0.05f, w5); surv += 0.05f; d5.SetDoor(true); w5.EyeContact = false; w5.Hiding = -1; }
         Check(!d5.Dead, "a shut office door holds the falcon back for a minute");
@@ -113,9 +116,8 @@ static class Program
         var cf = NightConfig.ForNight(5); cf.Levels[0] = cf.Levels[1] = cf.Levels[2] = 0;
         var d6 = new Director(cf, 5); var w6 = NewWorld(d6.Map);
         d6.Brains[3].Level = 0;
-        for (int i = 0; i < 700; i++) d6.Tick(0.05f, w6);
-        for (int i = 0; i < 200; i++) d6.Boot(0.05f);
-        for (int i = 0; i < 1300; i++) d6.Tick(0.05f, w6);   // into hour 1+
+        PowerUp(d6);
+        for (int i = 0; i < 1500; i++) d6.Tick(0.05f, w6);   // surge, then into hour 1+
         Check(d6.PowerFault == Fault.NeedReset, "a power fault strikes after the boot");
         d6.SetDoor(true); Check(!d6.DoorClosed, "the door cannot be shut during a fault");
         for (int i = 0; i < 100; i++) d6.EngageReset(0.05f);
@@ -125,7 +127,7 @@ static class Program
         Check(d6.ThrowBreaker() && d6.PowerFault == Fault.None, "after the timer the breaker clears the fault");
 
         // --- goat memory ---
-        var g = new Director(NightConfig.ForNight(4), 21); var gw = new World(); gw.PlayerPos = new V2(-19, 7);
+        var g = new Director(NightConfig.ForNight(4), 21); PowerUp(g); var gw = new World(); gw.PlayerPos = new V2(-19, 7);
         for (int k = 0; k < 3; k++) { gw.Hiding = 0; g.Tick(0.05f, gw); gw.Hiding = -1; g.Tick(0.05f, gw); }
         Check(g.Goat.Uses[0] == 3, "goat counts how often you reuse a locker");
 

@@ -17,6 +17,7 @@ namespace Fnaz.Game
         public System.Action<Vector3> OnFootstep;
 
         Spring bob, fov, height; float bobT, stepT, flashDip;
+        Transform viewModel; Material shaftMat; GameObject shaft; ParticleSystem dust; Spring swayX, swayY, dipY, tilt; float swapT = -1f; Vector3 vmBase = new Vector3(0.2f, -0.2f, 0.42f);
         Vector3 velocity; float regenDelay;
         public static Player Create(Vector3 pos)
         {
@@ -29,8 +30,84 @@ namespace Fnaz.Game
             var fg = new GameObject("Flashlight"); fg.transform.SetParent(cg.transform, false); fg.transform.localPosition = new Vector3(0.12f, -0.1f, 0.1f);
             p.Flash = fg.AddComponent<Light>(); p.Flash.type = LightType.Spot; p.Flash.spotAngle = 55; p.Flash.range = 20; p.Flash.intensity = 2.6f; p.Flash.color = new Color(1f, 0.96f, 0.85f);
             p.Flash.shadows = LightShadows.Soft; p.Flash.enabled = false;
+            p.Flash.cookie = MakeCookie(256); p.BuildBeam(fg.transform); p.AttachViewModel(cg.transform);
             p.fov.Snap(72f); p.height.Snap(1.62f);
             return p;
+        }
+
+        // ---- flashlight: lens cookie, volumetric cone, dust, and the model in your hand ----------------------------------------------------
+        static Texture2D MakeCookie(int n)
+        {
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
+            {
+                float dx = (x + .5f) / n * 2f - 1f, dy = (y + .5f) / n * 2f - 1f; float r = Mathf.Sqrt(dx * dx + dy * dy);
+                float a = Mathf.SmoothStep(1f, 0.72f, r);                                   // soft edge
+                a *= 0.82f + 0.18f * Mathf.Cos(r * 22f);                                    // faint lens rings
+                a *= 0.9f + 0.1f * Mathf.PerlinNoise(x * 0.09f, y * 0.09f);                // dirt on the glass
+                a *= 1f - 0.5f * Mathf.Exp(-r * r * 40f) * 0f;                              // (hot spot left to the light itself)
+                t.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(a)));
+            }
+            t.Apply(); return t;
+        }
+
+        void BuildBeam(Transform lightT)
+        {
+            var sh = Resources.Load<Shader>("Shaders/FnazLightShaft"); if (sh == null || !sh.isSupported) return;
+            shaft = new GameObject("BeamShaft"); shaft.transform.SetParent(lightT, false);
+            const int seg = 28; float len = 14f, rad = len * Mathf.Tan(Flash.spotAngle * 0.5f * Mathf.Deg2Rad) * 0.9f;
+            var verts = new Vector3[seg * 2 + 1]; var uv = new Vector2[seg * 2 + 1]; var tris = new int[seg * 3 * 2 + seg * 3];
+            verts[0] = Vector3.zero; uv[0] = new Vector2(0, 0); int ti = 0;
+            for (int i = 0; i < seg; i++)
+            {
+                float a = i / (float)seg * Mathf.PI * 2f; verts[1 + i] = new Vector3(Mathf.Cos(a) * 0.01f, Mathf.Sin(a) * 0.01f, 0.05f); uv[1 + i] = new Vector2(i / (float)seg, 0.02f);
+                verts[1 + seg + i] = new Vector3(Mathf.Cos(a) * rad, Mathf.Sin(a) * rad, len); uv[1 + seg + i] = new Vector2(i / (float)seg, 1f);
+            }
+            for (int i = 0; i < seg; i++) { int a = 1 + i, b = 1 + (i + 1) % seg, c = 1 + seg + i, d = 1 + seg + (i + 1) % seg; tris[ti++] = a; tris[ti++] = c; tris[ti++] = b; tris[ti++] = b; tris[ti++] = c; tris[ti++] = d; }
+            var mesh = new Mesh { vertices = verts, uv = uv, triangles = tris }; mesh.RecalculateBounds();
+            shaft.AddComponent<MeshFilter>().sharedMesh = mesh; var mr = shaft.AddComponent<MeshRenderer>(); shaftMat = new Material(sh); mr.sharedMaterial = shaftMat; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mr.receiveShadows = false;
+            shaft.SetActive(false);
+            // dust hanging in the air in front of you, lit only where the beam reaches
+            var dg = new GameObject("Dust"); dg.transform.SetParent(Cam.transform, false); dg.transform.localPosition = new Vector3(0, 0, 5f);
+            dust = dg.AddComponent<ParticleSystem>(); var m = dust.main; m.loop = true; m.startLifetime = 7f; m.startSpeed = 0.03f; m.startSize = 0.014f; m.maxParticles = 160; m.simulationSpace = ParticleSystemSimulationSpace.World; m.startColor = new Color(1f, 0.95f, 0.8f, 0.5f);
+            var em = dust.emission; em.rateOverTime = 26f; var sp = dust.shape; sp.shapeType = ParticleSystemShapeType.Box; sp.scale = new Vector3(6f, 3.4f, 9f);
+            dg.GetComponent<ParticleSystemRenderer>().material = Mats.Transparent(Color.white); dust.Stop(); dust.Clear();
+        }
+
+        void AttachViewModel(Transform camT)
+        {
+            var prefab = Resources.Load<GameObject>("Models/Props/ph_vintage_flashlight"); if (prefab == null) return;
+            var g = Object.Instantiate(prefab, camT); g.name = "FlashlightModel"; foreach (var c in g.GetComponentsInChildren<Collider>()) Destroy(c);
+            viewModel = g.transform; viewModel.localPosition = vmBase; viewModel.localRotation = Quaternion.identity; viewModel.localScale = Vector3.one * 1.4f;
+            // make sure the lens end points away from you: find a lens-like part and compare it to the model's middle
+            var rs = g.GetComponentsInChildren<Renderer>(); if (rs.Length == 0) return; Bounds b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
+            foreach (var r in rs) foreach (var m in r.sharedMaterials) if (m != null && (m.name.ToLower().Contains("glass") || m.name.ToLower().Contains("lens") || m.name.ToLower().Contains("bulb")))
+            { float side = Vector3.Dot(r.bounds.center - b.center, camT.forward); if (side < 0f) viewModel.localRotation = Quaternion.Euler(0, 180f, 0); }
+            foreach (var r in rs) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.gameObject.layer = 2; }
+        }
+
+        public void PlaySwap() { swapT = 0f; }
+
+        /// <summary>Flashlight in hand: it lags behind your look, bobs as you walk, tilts when you sprint and dips while you swap batteries. Call once per frame.</summary>
+        public void Viewmodel(float dt, float lookDx, float lookDy, bool flashOn, float battery01)
+        {
+            if (viewModel != null)
+            {
+                bool show = !Frozen && !Hidden; viewModel.gameObject.SetActive(show);
+                swayX.Step(-lookDx * 0.02f, 7f, 0.7f, dt); swayY.Step(-lookDy * 0.02f, 7f, 0.7f, dt);
+                float walk = Moving ? (Sprinting ? 1.6f : 1f) : 0f; float bt = bobT * 0.5f;
+                tilt.Step(Sprinting ? 14f : 0f, 6f, 0.8f, dt);
+                float dip = 0f; if (swapT >= 0f) { swapT += dt; dip = Mathf.Sin(Mathf.Clamp01(swapT / 0.9f) * Mathf.PI) * 0.35f; if (swapT > 0.9f) swapT = -1f; }
+                dipY.Step(dip, 12f, 0.8f, dt);
+                viewModel.localPosition = vmBase + new Vector3(swayX.Value + Mathf.Cos(bt) * 0.012f * walk, swayY.Value + Mathf.Abs(Mathf.Sin(bt)) * 0.015f * walk - dipY.Value, (Sprinting ? -0.05f : 0f));
+                viewModel.localRotation = Quaternion.Euler(-swayY.Value * 60f + dipY.Value * 80f, swayX.Value * 60f + (viewModel.localRotation.eulerAngles.y > 90f ? 180f : 0f), tilt.Value * 0.4f);
+            }
+            if (shaft != null)
+            {
+                shaft.SetActive(flashOn && !Frozen && !Hidden);
+                if (shaftMat != null) { float flick = battery01 < 0.2f ? (Random.value > 0.12f ? 1f : 0.2f) : 1f; shaftMat.SetFloat("_Intensity", 0.07f * Mathf.Clamp01(battery01 * 2f) * flick); shaftMat.SetFloat("_Scroll", Time.time * 0.6f); }
+            }
+            if (dust != null) { if (flashOn && !dust.isPlaying) dust.Play(); else if (!flashOn && dust.isPlaying) dust.Stop(); }
         }
 
         public void Look(float dx, float dy)
