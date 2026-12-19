@@ -121,8 +121,9 @@ def export_fbx(path, root):
 
 def face_decal(name, png, loc, width, parent_joint, glow=0.55):
     """The cast's photo face as a plane on the front of the head (faces -Y). Lit enough to stay readable in the dark."""
-    img = bpy.data.images.load(png); ratio = img.size[1] / max(1, img.size[0])
-    bm = bmesh.new(); bm.loops.layers.uv.new("UVMap"); bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=0.5, calc_uvs=True)
+    img = bpy.data.images.load(png); feather_face(img); ratio = img.size[1] / max(1, img.size[0])
+    bm = bmesh.new(); bm.loops.layers.uv.new("UVMap"); bmesh.ops.create_grid(bm, x_segments=60, y_segments=60, size=0.5, calc_uvs=True)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.x ** 2 + v.co.y ** 2 > 0.19], context='VERTS')   # oval cut: no square corners to float off the head
     o = mesh_obj(name, bm); o.scale = (width, width * ratio, 1); o.location = loc; o.rotation_euler = (math.pi / 2, 0, 0)
     m = bpy.data.materials.new(name + "Mat"); m.use_nodes = True; nt = m.node_tree
     for n in list(nt.nodes): nt.nodes.remove(n)
@@ -133,8 +134,32 @@ def face_decal(name, png, loc, width, parent_joint, glow=0.55):
     nt.links.new(bs.outputs["BSDF"], out.inputs["Surface"])
     o.data.materials.append(m)
     for p in o.data.polygons: p.use_smooth = True
+    sk = bpy.data.objects.get("Skull")
+    if sk is not None:   # wrap the photo onto the skull so it follows the curve instead of floating as a flat card
+        bpy.context.view_layer.update()
+        md = o.modifiers.new("wrap", 'SHRINKWRAP'); md.target = sk; md.wrap_method = 'PROJECT'; md.use_project_z = True; md.use_negative_direction = True; md.use_positive_direction = False; md.offset = 0.004
+        bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier="wrap")
     part(o, parent_joint); return o
 
+
+def feather_face(img, inner=0.55):
+    """Blends the photo's border into its own background colour with an oval falloff, so the face melts into the fur instead of showing a square."""
+    import numpy as np
+    w, h = img.size; px = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)
+    bg = px[2, 2, :3].copy()
+    yy, xx = np.mgrid[0:h, 0:w]; r = np.sqrt(((xx + .5) / w * 2 - 1) ** 2 + ((yy + .5) / h * 2 - 1) ** 2)
+    t = np.clip((r - inner) / (1.0 - inner), 0, 1)[..., None]; t = t * t * (3 - 2 * t)
+    px[..., :3] = px[..., :3] * (1 - t) + bg * t; img.pixels = px.reshape(-1).tolist(); img.update()
+    return bg
+
+def grow_head(joint, center, k, drop=()):
+    """Scales every mesh on a head joint about `center` by k (mascot-sized head) and deletes the parts a photo face replaces."""
+    bpy.context.view_layer.update()
+    T = Matrix.Translation(Vector(center)) @ Matrix.Scale(k, 4) @ Matrix.Translation(-Vector(center))
+    for o in [o for o in bpy.data.objects if o.parent == joint and o.type == 'MESH']:
+        if o.name.startswith("Face"): continue
+        if any(o.name.startswith(d) for d in drop): bpy.data.objects.remove(o, do_unlink=True); continue
+        o.matrix_world = T @ o.matrix_world
 
 def fur_detail(material_names, strength=0.012, scale=0.045, depth=2):
     """Adds clumpy relief to the fur/feather meshes (a Displace modifier after the subdivision), baked in when exporting."""

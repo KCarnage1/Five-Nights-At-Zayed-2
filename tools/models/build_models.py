@@ -116,12 +116,13 @@ def camel():
         part(sphere(f"Nostril{s}", hc + V((s * .02, -.365, -.025)), .5, mat("Dark", (0, 0, 0), .9), None, 10, 6, 0, (.008, .008, .008)), j['Head'])
         part(box(f"Lash{s}", hc + V((s * .11, -.235, .135)), (.1, .015, .015), metal, None, .004, 1, (0, -s * .25, 0)), j['Head'])
     part(box("Mouth", hc + V((0, -.3, -.11)), (.2, .02, .015), metal, None, .004, 1), j['Head'])
-    face_decal("FaceZayed", "/tmp/facebake/zayed.png", hc + V((0, -.37, .0)), .46, j['Head'])
+    face_decal("FaceZayed", "/tmp/facebake/zayed.png", hc + V((0, -.29, .0)), .36, j['Head'])
     for i in range(9): part(cone(f"Crest{i}", hc + V(((i - 4) * .032, .02, .27)), .02, .004, .11, fur2, None, 8, (math.radians(-18), 0, (i - 4) * math.radians(8))), j['Head'])
     part(sphere("BowL", neck + V((-.09, -.08, .0)), .5, cloth, None, 24, 12, 1, (.09, .05, .06), (0, 0, .3)), j['Neck'])
     part(sphere("BowR", neck + V((.09, -.08, .0)), .5, cloth, None, 24, 12, 1, (.09, .05, .06), (0, 0, -.3)), j['Neck'])
     part(sphere("BowK", neck + V((0, -.08, 0)), .5, cloth, None, 16, 10, 1, (.04, .045, .04)), j['Neck'])
     for i in range(3): part(sphere(f"Button{i}", spine + V((0, -S['th'] * .38, S['torso'] * (.3 + i * .18))), .5, metal, None, 16, 10, 1, (.022,) * 3), j['Spine'])
+    grow_head(j['Head'], hc, 1.0, drop=("Muzzle","Nose","Nostril","Eye","Lash","Mouth"))
     fur_detail(("CamelFur","CamelFur2"), 0.014, 0.05)
     return j
 
@@ -143,13 +144,14 @@ def cat():
         for k in range(3):   # whiskers
             ang = (k - 1) * .22
             part(limb(f"Whisk{s}{k}", hc + V((s * .06, -.27, -.07 + k * .015)), hc + V((s * .33, -.3, -.07 + k * .015 + ang * .3)), .004, .0015, white, rings=4, seg=8), j['Head'])
-    face_decal("FaceBubbles", "/tmp/facebake/bubbles.png", hc + V((0, -.31, .0)), .44, j['Head'])
+    face_decal("FaceBubbles", "/tmp/facebake/bubbles.png", hc + V((0, -.29, .0)), .36, j['Head'])
     part(sphere("BowL", hc + V((.12, -.06, .27)), .5, purple, None, 24, 12, 1, (.1, .04, .07), (0, 0, -.4)), j['Head'])
     part(sphere("BowR", hc + V((.26, -.06, .3)), .5, purple, None, 24, 12, 1, (.1, .04, .07), (0, 0, .4)), j['Head'])
     part(sphere("BowK", hc + V((.19, -.06, .285)), .5, purple, None, 14, 8, 1, (.04,) * 3), j['Head'])
     tl = W(j, 'Tail')
     for i in range(8):   # segmented curling tail
         part(sphere(f"Tail{i}", tl + V((math.sin(i * .5) * .08, .12 + i * .06, -.02 + i * .05)), .5, pink if i % 2 else white, None, 18, 10, 1, (.05 - i * .003,) * 3), j['Tail'])
+    grow_head(j['Head'], hc, 1.0, drop=("Snout","Nose","Eye","Whisk"))
     fur_detail(("CatPink","CatWhite"), 0.014, 0.05)
     return j
 
@@ -171,10 +173,11 @@ def goat():
         for k in range(1, 7):   # ridged spiral horns
             t = k / 6; pos = hc + V((s * (.1 + math.sin(t * 2.1) * .13), .05 + math.sin(t * 3.1) * .1, .22 + t * .26))
             part(limb(f"Horn{s}{k}", prev, pos, .045 - (k - 1) * .005, .04 - k * .005, horn, rings=3, seg=14, ridge=.12), j['Head']); prev = pos
-    face_decal("FaceTaffy", "/tmp/facebake/taffy.png", hc + V((0, -.345, .0)), .42, j['Head'])
+    face_decal("FaceTaffy", "/tmp/facebake/taffy.png", hc + V((0, -.29, .0)), .36, j['Head'])
     for i in range(6): part(cone(f"Beard{i}", hc + V(((i - 2.5) * .02, -.25, -.19 - (i % 2) * .02)), .016, .004, .1 + (i % 3) * .02, wool, None, 8, (math.radians(172), 0, 0)), j['Head'])
     for i in range(8): part(cone(f"Wool{i}", hc + V(((i - 3.5) * .045, .0, .22)), .035, .005, .1, wool, None, 8, (math.radians(-10), 0, (i - 3.5) * math.radians(8))), j['Head'])
     tl = W(j, 'Tail'); part(sphere("TailPuff", tl + V((0, .14, -.04)), .5, wool, None, 20, 12, 1, (.07, .07, .09)), j['Tail'])
+    grow_head(j['Head'], hc, 1.0, drop=("Muzzle","Nose","Eye"))
     fur_detail(("GoatWool","GoatLeg"), 0.014, 0.05)
     return j
 
