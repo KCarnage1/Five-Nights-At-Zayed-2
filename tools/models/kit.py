@@ -123,7 +123,8 @@ def face_decal(name, png, loc, width, parent_joint, glow=0.55):
     """The cast's photo face as a plane on the front of the head (faces -Y). Lit enough to stay readable in the dark."""
     img = bpy.data.images.load(png); feather_face(img); ratio = img.size[1] / max(1, img.size[0])
     bm = bmesh.new(); bm.loops.layers.uv.new("UVMap"); bmesh.ops.create_grid(bm, x_segments=60, y_segments=60, size=0.5, calc_uvs=True)
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.x ** 2 + v.co.y ** 2 > 0.15], context='VERTS')   # oval cut: no square corners to float off the head
+    for v in bm.verts:   # square -> disc mapping (keeps every vertex, so the rim is a smooth circle instead of grid stair-steps)
+        x, y = v.co.x * 2, v.co.y * 2; v.co.x = x * math.sqrt(1 - y * y / 2) * 0.5 * 0.82; v.co.y = y * math.sqrt(1 - x * x / 2) * 0.5 * 0.82
     o = mesh_obj(name, bm); o.scale = (width, width * ratio, 1); o.location = loc; o.rotation_euler = (math.pi / 2, 0, 0)
     m = bpy.data.materials.new(name + "Mat"); m.use_nodes = True; nt = m.node_tree
     for n in list(nt.nodes): nt.nodes.remove(n)
