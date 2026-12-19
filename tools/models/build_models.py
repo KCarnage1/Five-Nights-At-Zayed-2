@@ -122,7 +122,7 @@ def camel():
     part(sphere("BowR", neck + V((.09, -.08, .0)), .5, cloth, None, 24, 12, 1, (.09, .05, .06), (0, 0, -.3)), j['Neck'])
     part(sphere("BowK", neck + V((0, -.08, 0)), .5, cloth, None, 16, 10, 1, (.04, .045, .04)), j['Neck'])
     for i in range(3): part(sphere(f"Button{i}", spine + V((0, -S['th'] * .38, S['torso'] * (.3 + i * .18))), .5, metal, None, 16, 10, 1, (.022,) * 3), j['Spine'])
-    grow_head(j['Head'], hc, 1.0, drop=("Muzzle","Nose","Nostril","Eye","Lash","Mouth"))
+    grow_head(j['Head'], hc, 1.65, lift=.03, drop=("Muzzle","Nose","Nostril","Eye","Lash","Mouth"))
     fur_detail(("CamelFur","CamelFur2"), 0.014, 0.05)
     return j
 
@@ -151,7 +151,7 @@ def cat():
     tl = W(j, 'Tail')
     for i in range(8):   # segmented curling tail
         part(sphere(f"Tail{i}", tl + V((math.sin(i * .5) * .08, .12 + i * .06, -.02 + i * .05)), .5, pink if i % 2 else white, None, 18, 10, 1, (.05 - i * .003,) * 3), j['Tail'])
-    grow_head(j['Head'], hc, 1.0, drop=("Snout","Nose","Eye","Whisk"))
+    grow_head(j['Head'], hc, 1.65, lift=.03, drop=("Snout","Nose","Eye","Whisk"))
     fur_detail(("CatPink","CatWhite"), 0.014, 0.05)
     return j
 
@@ -177,7 +177,7 @@ def goat():
     for i in range(6): part(cone(f"Beard{i}", hc + V(((i - 2.5) * .02, -.25, -.19 - (i % 2) * .02)), .016, .004, .1 + (i % 3) * .02, wool, None, 8, (math.radians(172), 0, 0)), j['Head'])
     for i in range(8): part(cone(f"Wool{i}", hc + V(((i - 3.5) * .045, .0, .22)), .035, .005, .1, wool, None, 8, (math.radians(-10), 0, (i - 3.5) * math.radians(8))), j['Head'])
     tl = W(j, 'Tail'); part(sphere("TailPuff", tl + V((0, .14, -.04)), .5, wool, None, 20, 12, 1, (.07, .07, .09)), j['Tail'])
-    grow_head(j['Head'], hc, 1.0, drop=("Muzzle","Nose","Eye"))
+    grow_head(j['Head'], hc, 1.65, lift=.03, drop=("Muzzle","Nose","Eye"))
     fur_detail(("GoatWool","GoatLeg"), 0.014, 0.05)
     return j
 
