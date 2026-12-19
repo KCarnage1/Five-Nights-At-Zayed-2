@@ -22,6 +22,12 @@ G throw glass (distracts), E interact (hold for generator and reset), Tab pause.
 Every animatronic is a small pure-C# brain (`Assets/Scripts/Core`, no Unity dependency) driven by maths:
 see `docs/AI.md`. The same code runs in unit tests and in bot simulations.
 
+## Look and tech
+- **Shaders** (`Assets/Resources/Shaders`): `Fnaz/PostFX` (aberration, bloom, grade, scanlines, vignette, grain; applied by `PostFx` to every camera), `Fnaz/Animatronic` (PBR plus rim fuzz, grime, emissive eyes) and `Fnaz/Velvet` (curtains).
+- **Models**: characters and bespoke props are built by scripts in `tools/models` (Blender `bpy`), generic props are CC0 from Poly Haven (`docs/CREDITS.md`).
+- **Fonts**: Bebas Neue, Cinzel and Inter (SIL OFL).
+- **Cutscenes**: night intros and the Falcon's entrance (`GameFlow.StartFalconEntrance`).
+
 ## Layout
 - `Assets/Scripts/Core` – AI maths, diner graph, brains, night director (tested)
 - `Assets/Scripts/Game` – Unity layer: procedural animation rig, characters, diner builder, player, HUD, audio, game flow

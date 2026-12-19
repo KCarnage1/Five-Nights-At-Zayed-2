@@ -117,6 +117,8 @@ namespace Fnaz.Game
             var g = Object.Instantiate(p, parent != null ? parent : Root); g.name = n; g.transform.localPosition = pos; g.transform.localRotation = Quaternion.Euler(0, yaw, 0); g.transform.localScale = Vector3.one * scale;
             foreach (var c in g.GetComponentsInChildren<Collider>()) Object.Destroy(c); return g;
         }
+        /// <summary>CC0 props from Poly Haven (see docs/CREDITS.md), converted by tools/models/import_ph.py. Origin is the base centre.</summary>
+        GameObject PH(string id, Vector3 pos, float yaw, float scale = 1f, Transform parent = null) { return Place("ph_" + id, pos, yaw, parent, scale); }
         static void HidePrimitive(GameObject g) { foreach (var r in g.GetComponents<Renderer>()) r.enabled = false; }
 
         public static Diner Build()
@@ -231,7 +233,7 @@ namespace Fnaz.Game
                 for (int c = 0; c < 4; c++)
                 {
                     float a = c * 90f * Mathf.Deg2Rad + i;
-                    if (Place("chair", new Vector3(Mathf.Sin(a) * 1.45f, 0f, Mathf.Cos(a) * 1.45f), a * Mathf.Rad2Deg + 180f, t) != null) continue;
+                    { string chName = (i + c) % 2 == 0 ? "ph_dining_chair_02" : "ph_painted_wooden_chair_01"; var cm = Place(chName, new Vector3(Mathf.Sin(a) * 1.45f, 0f, Mathf.Cos(a) * 1.45f), a * Mathf.Rad2Deg + 180f, t); if (cm == null) cm = Place("chair", new Vector3(Mathf.Sin(a) * 1.45f, 0f, Mathf.Cos(a) * 1.45f), a * Mathf.Rad2Deg + 180f, t); if (cm != null) continue; }
                     var ch = Prim.Cube("Chair", t, new Vector3(Mathf.Sin(a) * 1.35f, 0.45f, Mathf.Cos(a) * 1.35f), new Vector3(0.5f, 0.1f, 0.5f), boothM, true);
                     Prim.Cube("Back", ch.transform, new Vector3(0, 3.5f, 0), new Vector3(1f, 6f, 0.15f), boothM, false);
                 }
@@ -259,6 +261,31 @@ namespace Fnaz.Game
                 vv.Glow = gl.AddComponent<Light>(); vv.Glow.type = LightType.Point; vv.Glow.range = 4f; vv.Glow.color = new Color(1f, 0.55f, 0.1f); vv.Glow.enabled = false; Vent = vv;
             }
             Place("desk", new Vector3(0f, 0f, -7.5f), 0f);
+            BuildPolyHavenDecor();
+        }
+
+        void BuildPolyHavenDecor()
+        {
+            // ceiling: fans and caged lights down the dining room, fluorescent strips in the back rooms
+            for (int ix = -1; ix <= 1; ix++) PH("ceiling_fan", new Vector3(ix * 8f, 2.88f, 8f), ix * 40f);
+            for (int ix = -2; ix <= 2; ix += 2) PH("caged_hanging_light", new Vector3(ix * 5.5f, 2.6f, 14f), 0f);
+            PH("mounted_fluorescent_lights", new Vector3(19f, 3.35f, 7f), 90f); PH("mounted_fluorescent_lights", new Vector3(-19f, 3.35f, 7f), 90f); PH("mounted_fluorescent_lights", new Vector3(0f, 3.35f, -6f), 0f);
+            // the front counter and little things that make a diner feel lived in
+            PH("CashRegister_01", new Vector3(5.5f, 0.9f, 0.2f), 180f); PH("standing_chalkboard_01", new Vector3(-6f, 0f, 1.2f), 25f); PH("WetFloorSign_01", new Vector3(-2.2f, 0f, 3.6f), 40f);
+            PH("korean_fire_extinguisher_01", new Vector3(-13.7f, 1.1f, 13f), 90f); PH("potted_plant_01", new Vector3(12.5f, 0f, 1f), 0f); PH("potted_plant_01", new Vector3(-12.5f, 0f, 1f), 40f);
+            PH("wall_clock", new Vector3(0f, 2.7f, 16.8f), 180f); PH("fancy_picture_frame_01", new Vector3(-8f, 1.9f, 16.82f), 180f); PH("hanging_picture_frame_01", new Vector3(8f, 1.9f, 16.82f), 180f);
+            PH("korean_public_payphone_01", new Vector3(-13.65f, 1.2f, 10f), 90f); PH("security_camera_01", new Vector3(-13.4f, 3.0f, 0.2f), 135f); PH("security_camera_01", new Vector3(13.4f, 3.0f, 0.2f), -135f); PH("security_camera_02", new Vector3(0f, 3.1f, 16.5f), 0f);
+            PH("metal_trash_can", new Vector3(-12.5f, 0f, 16f), 20f); PH("metal_trash_can", new Vector3(12.5f, 0f, 16f), 200f); PH("rubber_duck_toy", new Vector3(11.2f, 1.0f, 4.1f), 140f); PH("boombox", new Vector3(-10f, 1.0f, 4f), 20f);
+            // office: the second monitor, an alarm clock, a lamp
+            PH("television_02", new Vector3(-1.3f, 0.78f, -7.55f), 10f, 1f); PH("alarm_clock_01", new Vector3(1.15f, 0.78f, -7.7f), 200f); PH("desk_lamp_arm_01", new Vector3(-0.85f, 0.78f, -7.9f), 30f);
+            PH("drawer_cabinet", new Vector3(-4.3f, 0f, -8.4f), 90f); PH("metal_stool_01", new Vector3(0.2f, 0f, -6.2f), 0f);
+            // kitchen and storage
+            PH("steel_frame_shelves_02", new Vector3(23.2f, 0f, 5f), -90f); PH("steel_frame_shelves_02", new Vector3(23.2f, 0f, 8f), -90f); PH("plastic_crate_01", new Vector3(21f, 0f, 3.4f), 20f); PH("cardboard_box_01", new Vector3(16f, 0f, 3.5f), 10f);
+            PH("wooden_crate_01", new Vector3(15.5f, 0f, 9f), 80f); PH("metal_toolbox", new Vector3(20f, 0f, 10.8f), 130f); PH("industrial_storage_cart", new Vector3(-21f, 0f, 9.8f), 90f); PH("tool_cart", new Vector3(-17f, 0f, 3.2f), 0f);
+            PH("wooden_bookshelf_worn", new Vector3(-23.6f, 0f, 6f), 90f); PH("vintage_cabinet_01", new Vector3(-17f, 0f, 11.6f), 180f);
+            // the generator room: a real portable generator beside our big one, plus the electrics
+            PH("portable_generator", new Vector3(21f, 0f, -2.6f), 200f); PH("power_box_01", new Vector3(17.3f, 1.4f, -5f), 90f); PH("utility_box_01", new Vector3(17.3f, 0f, -3.2f), 90f);
+            PH("propane_tank", new Vector3(20.4f, 0f, -4.6f), 0f); PH("modular_industrial_pipes_01", new Vector3(20.8f, 0f, -8.6f), 180f); PH("modular_electric_cables", new Vector3(17.5f, 2.0f, -6.5f), 90f);
         }
 
         void BuildDecor()

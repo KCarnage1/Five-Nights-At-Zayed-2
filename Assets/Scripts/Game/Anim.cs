@@ -81,6 +81,7 @@ namespace Fnaz.Game
         public Transform ShoulderL, ShoulderR, ElbowL, ElbowR;
         public Transform HipL, HipR, KneeL, KneeR;
         public Transform Tail;               // optional
+        public System.Collections.Generic.List<Transform> FingersA = new System.Collections.Generic.List<Transform>(), FingersB = new System.Collections.Generic.List<Transform>();
         public float HipHeight = 1f;
     }
 
@@ -102,12 +103,20 @@ namespace Fnaz.Game
         float phase, t;
         Spring yaw, pitch, hipY, lean, raise;
         Vector3 baseHipPos; bool init;
-        Quaternion[] baseRot;
+        readonly System.Collections.Generic.Dictionary<Transform, Quaternion> rest = new System.Collections.Generic.Dictionary<Transform, Quaternion>(), basis = new System.Collections.Generic.Dictionary<Transform, Quaternion>();
+
+        // Imported skeletons have their own joint axes. For every joint we remember its rest rotation and its rest orientation relative to the
+        // character frame (Sk.Root, which has Unity axes: +Y up, +Z forward). A pose rotation D, written in character axes, is then applied as
+        // rest * B^-1 * D * B, which equals plain localRotation = D for the primitive characters (B = identity).
+        void Register(Transform t) { if (t == null || rest.ContainsKey(t)) return; rest[t] = t.localRotation; basis[t] = Quaternion.Inverse(Sk.Root.rotation) * t.rotation; }
+        void SetRot(Transform t, Quaternion d) { if (t == null) return; Quaternion b = basis[t]; t.localRotation = rest[t] * Quaternion.Inverse(b) * d * b; }
 
         void Init()
         {
             if (init || Sk == null) return;
             init = true; baseHipPos = Sk.Hips.localPosition; cur = PoseParams.For(Current);
+            foreach (var t in new[] { Sk.Hips, Sk.Spine, Sk.Neck, Sk.Head, Sk.Jaw, Sk.ShoulderL, Sk.ShoulderR, Sk.ElbowL, Sk.ElbowR, Sk.HipL, Sk.HipR, Sk.KneeL, Sk.KneeR, Sk.Tail }) Register(t);
+            foreach (var f in Sk.FingersA) Register(f); foreach (var f in Sk.FingersB) Register(f);
             Seed = Seed == 0 ? UnityEngine.Random.value * 100f : Seed;
         }
 
@@ -136,51 +145,56 @@ namespace Fnaz.Game
             // hips: bob + crouch + breathing
             float bob = Mathf.Abs(Mathf.Sin(phase)) * cur.Bob;
             hipY.Step(bob - cur.Crouch + breath * 0.006f, 6f, 1f, dt);
-            Sk.Hips.localPosition = baseHipPos + new Vector3(0f, hipY.Value, 0f);
-            Sk.Hips.localRotation = Quaternion.Euler(0f, 0f, s * cur.Sway * 0.5f) * Quaternion.Euler(0f, Mathf.Sin(t * 0.6f + Seed) * cur.Sway, 0f);
+            Sk.Hips.localPosition = baseHipPos + Sk.Hips.parent.InverseTransformVector(Sk.Root.TransformVector(new Vector3(0f, hipY.Value, 0f)));
+            SetRot(Sk.Hips, Quaternion.Euler(0f, 0f, s * cur.Sway * 0.5f) * Quaternion.Euler(0f, Mathf.Sin(t * 0.6f + Seed) * cur.Sway, 0f));
 
             // spine: forward lean + counter sway
             lean.Step(cur.Lean, 5f, 0.9f, dt);
-            Sk.Spine.localRotation = Quaternion.Euler(lean.Value + breath * 1.2f, 0f, -s * cur.Sway * 0.6f);
+            SetRot(Sk.Spine, Quaternion.Euler(lean.Value + breath * 1.2f, 0f, -s * cur.Sway * 0.6f));
 
             // legs
             float sw = cur.Swing * spindle;
-            Sk.HipL.localRotation = Quaternion.Euler(s * sw, 0f, 2f);
-            Sk.HipR.localRotation = Quaternion.Euler(-s * sw, 0f, -2f);
-            Sk.KneeL.localRotation = Quaternion.Euler(Mathf.Max(0f, -c) * cur.Knee + (moving ? 0f : 4f), 0f, 0f);
-            Sk.KneeR.localRotation = Quaternion.Euler(Mathf.Max(0f, c) * cur.Knee + (moving ? 0f : 4f), 0f, 0f);
+            SetRot(Sk.HipL, Quaternion.Euler(s * sw, 0f, 2f));
+            SetRot(Sk.HipR, Quaternion.Euler(-s * sw, 0f, -2f));
+            SetRot(Sk.KneeL, Quaternion.Euler(Mathf.Max(0f, -c) * cur.Knee + (moving ? 0f : 4f), 0f, 0f));
+            SetRot(Sk.KneeR, Quaternion.Euler(Mathf.Max(0f, c) * cur.Knee + (moving ? 0f : 4f), 0f, 0f));
 
             // arms: swing, raise sideways (claw pose), twitch
             raise.Step(cur.ArmRaise, 7f, 0.8f, dt);
             float tw = cur.Twitch;
             float twL = Mathf.PerlinNoise(t * 9f + Seed, 0.3f) * 2f - 1f, twR = Mathf.PerlinNoise(t * 9f + Seed, 7.7f) * 2f - 1f;
             float asw = cur.ArmSwing * spindle;
-            Sk.ShoulderL.localRotation = Quaternion.Euler(-s * asw + twL * tw, 0f, raise.Value * 0.9f + 4f);
-            Sk.ShoulderR.localRotation = Quaternion.Euler(s * asw + twR * tw, 0f, -raise.Value * 0.9f - 4f);
-            Sk.ElbowL.localRotation = Quaternion.Euler(-(cur.Elbow + Mathf.Max(0f, s) * cur.Elbow * 0.5f) + twL * tw * 0.7f, 0f, 0f);
-            Sk.ElbowR.localRotation = Quaternion.Euler(-(cur.Elbow + Mathf.Max(0f, -s) * cur.Elbow * 0.5f) + twR * tw * 0.7f, 0f, 0f);
+            SetRot(Sk.ShoulderL, Quaternion.Euler(-s * asw + twL * tw, 0f, raise.Value * 0.9f + 4f));
+            SetRot(Sk.ShoulderR, Quaternion.Euler(s * asw + twR * tw, 0f, -raise.Value * 0.9f - 4f));
+            SetRot(Sk.ElbowL, Quaternion.Euler(-(cur.Elbow + Mathf.Max(0f, s) * cur.Elbow * 0.5f) + twL * tw * 0.7f, 0f, 0f));
+            SetRot(Sk.ElbowR, Quaternion.Euler(-(cur.Elbow + Mathf.Max(0f, -s) * cur.Elbow * 0.5f) + twR * tw * 0.7f, 0f, 0f));
 
             // head: look at target (clamped) + jitter, counter-rotating the spine lean
             float wantYaw = 0f, wantPitch = -lean.Value * 0.6f;
             if (LookTarget != null)
             {
-                Vector3 local = Sk.Neck.parent.InverseTransformPoint(LookTarget.position);
+                Vector3 local = Sk.Root.InverseTransformPoint(LookTarget.position);
                 wantYaw = Mathf.Clamp(Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg, -MaxHeadYaw, MaxHeadYaw);
-                wantPitch += Mathf.Clamp(-Mathf.Atan2(local.y - Sk.Neck.localPosition.y, new Vector2(local.x, local.z).magnitude) * Mathf.Rad2Deg, -MaxHeadPitch, MaxHeadPitch);
+                wantPitch += Mathf.Clamp(-Mathf.Atan2(local.y - Sk.Root.InverseTransformPoint(Sk.Neck.position).y, new Vector2(local.x, local.z).magnitude) * Mathf.Rad2Deg, -MaxHeadPitch, MaxHeadPitch);
             }
             else wantYaw = Mathf.Sin(t * 0.4f + Seed) * (Current == Mood.Search ? 55f : 8f);
             float jx = (Mathf.PerlinNoise(t * 14f, Seed) - 0.5f) * 2f * cur.HeadShake, jy = (Mathf.PerlinNoise(Seed, t * 14f) - 0.5f) * 2f * cur.HeadShake;
             yaw.Step(wantYaw, 3.5f, 0.85f, dt); pitch.Step(wantPitch, 4f, 0.9f, dt);
-            Sk.Neck.localRotation = Quaternion.Euler(pitch.Value * 0.5f + jx, yaw.Value * 0.5f + jy, 0f);
-            Sk.Head.localRotation = Quaternion.Euler(pitch.Value * 0.5f, yaw.Value * 0.5f, Mathf.Sin(t * 0.9f + Seed) * 2f + (Current == Mood.Scare ? Mathf.Sin(t * 40f) * 6f : 0f));
+            SetRot(Sk.Neck, Quaternion.Euler(pitch.Value * 0.5f + jx, yaw.Value * 0.5f + jy, 0f));
+            SetRot(Sk.Head, Quaternion.Euler(pitch.Value * 0.5f, yaw.Value * 0.5f, Mathf.Sin(t * 0.9f + Seed) * 2f + (Current == Mood.Scare ? Mathf.Sin(t * 40f) * 6f : 0f)));
 
             // jaw / beak
             if (Sk.Jaw != null)
             {
                 float chatter = Current == Mood.Scare || Current == Mood.Lunge ? 0.5f + 0.5f * Mathf.Sin(t * 28f) : 1f;
-                Sk.Jaw.localRotation = Quaternion.Euler(cur.Jaw * chatter * 32f, 0f, 0f);
+                SetRot(Sk.Jaw, Quaternion.Euler(cur.Jaw * chatter * 32f, 0f, 0f));
             }
-            if (Sk.Tail != null) Sk.Tail.localRotation = Quaternion.Euler(Mathf.Sin(t * 2f + Seed) * 6f, Mathf.Sin(phase * 0.5f) * 14f * (moving ? 1f : 0.2f), 0f);
+            if (Sk.FingersA.Count > 0)
+            {
+                float curl = 18f + (Current == Mood.Lunge || Current == Mood.Scare || Current == Mood.Hunt ? 20f : 0f) + (cur.Twitch * 1.2f) + (moving ? 8f : 0f);
+                for (int i = 0; i < Sk.FingersA.Count; i++) { float n = Mathf.PerlinNoise(t * 3f + i, Seed) - 0.5f; SetRot(Sk.FingersA[i], Quaternion.Euler(curl + n * 18f, 0f, 0f)); if (i < Sk.FingersB.Count) SetRot(Sk.FingersB[i], Quaternion.Euler(curl * 1.35f + n * 12f, 0f, 0f)); }
+            }
+            if (Sk.Tail != null) SetRot(Sk.Tail, Quaternion.Euler(Mathf.Sin(t * 2f + Seed) * 6f, Mathf.Sin(phase * 0.5f) * 14f * (moving ? 1f : 0.2f), 0f));
         }
     }
 

@@ -18,6 +18,7 @@ namespace Fnaz.Game
         AchUi ach; readonly int[] lockerUses = new int[3]; bool prevExhausted; float tableT; bool campAwarded;
         // cutscene state: a scripted step function runs for a duration, the player cannot move, Space skips
         float csT, csDur, csFov; System.Action<float> csStep; System.Action csEnd; string csName = ""; Quaternion csRot0; Vector3 csPos0;
+        PostFx pfxPlayer, pfxMenu;
         Hud hud; AudioBank audio; Diner diner; Player player; Director dir; readonly World world = new World();
         readonly AnimatronicView[] views = new AnimatronicView[4];
         Camera menuCam, monCam; RenderTexture rt;
@@ -50,6 +51,7 @@ namespace Fnaz.Game
             player.OnFootstep = p => audio.Play2D("step", 0.35f, Random.Range(0.85f, 1.1f));
             var mc = new GameObject("MenuCam"); menuCam = mc.AddComponent<Camera>(); menuCam.clearFlags = CameraClearFlags.SolidColor; menuCam.backgroundColor = Color.black; menuCam.fieldOfView = 60;
             rt = new RenderTexture(640, 360, 16); var mon = new GameObject("MonitorCam"); monCam = mon.AddComponent<Camera>(); monCam.targetTexture = rt; monCam.enabled = false; monCam.fieldOfView = 80; monCam.clearFlags = CameraClearFlags.SolidColor; monCam.backgroundColor = Color.black;
+            pfxPlayer = PostFx.Attach(player.Cam); pfxMenu = PostFx.Attach(menuCam); var pm = PostFx.Attach(monCam); pm.Scanlines = 0.16f; pm.Aberration = 0.006f; pm.Grain = 0.14f; pm.Saturation = 0.35f; pm.ShadowTint = new Color(0.05f, 0.35f, 0.15f);
             player.Cam.enabled = false; player.gameObject.SetActive(false);
             ShowMenu();
         }
@@ -111,6 +113,7 @@ namespace Fnaz.Game
                 case S.Pause: break;
             }
             diner.SetPowerOut(dir != null && dir.PowerOut && state != S.Menu);
+            if (pfxPlayer != null) { pfxPlayer.Fear = Mathf.Lerp(pfxPlayer.Fear, fearNow, 1f - Mathf.Exp(-4f * dt)); pfxPlayer.Grain = 0.07f + (dir != null ? Mathf.Clamp01(1f - dir.Sanity) * 0.08f : 0f); }
         }
 
         // ===== title-screen scene: the cast on their stages, dust in the air, the Falcon blinking in at the back =====

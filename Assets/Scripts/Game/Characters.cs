@@ -57,6 +57,45 @@ namespace Fnaz.Game
         }
 
         // --------------------------------------------------------------------------------------------
+        // ---- detailed Blender models (tools/models/build_models.py -> Assets/Resources/Models/<Name>.fbx) -------------------------------------
+        /// <summary>
+        /// Instantiates the modelled character and builds its Skeleton from the joint empties by name. The model is auto-oriented from its own
+        /// skeleton (head above hips, face anchor in front), scaled to the design hip height and stood on the floor, so FBX axis settings do not matter.
+        /// Returns null if the model or any joint is missing, in which case the caller falls back to the primitive character.
+        /// </summary>
+        static Built Model(string res, float hipHeight, Transform parent, Color rim)
+        {
+            var prefab = Resources.Load<GameObject>("Models/" + res); if (prefab == null) return null;
+            var wrap = new GameObject(res); wrap.transform.SetParent(parent, false);
+            var inst = Object.Instantiate(prefab, wrap.transform); inst.name = "Model";
+            foreach (var c in inst.GetComponentsInChildren<Collider>()) Object.Destroy(c);
+            var all = inst.GetComponentsInChildren<Transform>(true);
+            System.Func<string, Transform> find = n => { foreach (var t in all) if (t.name == n) return t; return null; };
+            string[] need = { "Hips", "Spine", "Neck", "Head", "ShoulderL", "ShoulderR", "ElbowL", "ElbowR", "HipL", "HipR", "KneeL", "KneeR" };
+            foreach (var n in need) if (find(n) == null) { Object.Destroy(wrap); return null; }
+            Transform hips = find("Hips"), head = find("Head"), face = find("FaceAnchor");
+            Vector3 up = (head.position - hips.position).normalized; inst.transform.rotation = Quaternion.FromToRotation(up, Vector3.up) * inst.transform.rotation;
+            if (face != null) { Vector3 f = Vector3.ProjectOnPlane(face.position - head.position, Vector3.up); if (f.sqrMagnitude > 1e-6f) inst.transform.rotation = Quaternion.FromToRotation(f.normalized, Vector3.forward) * inst.transform.rotation; }
+            var rs = inst.GetComponentsInChildren<Renderer>(); if (rs.Length == 0) { Object.Destroy(wrap); return null; }
+            Bounds bb = rs[0].bounds; foreach (var r in rs) bb.Encapsulate(r.bounds);
+            float h = hips.position.y - bb.min.y; if (h > 0.01f) inst.transform.localScale *= hipHeight / h;
+            bb = rs[0].bounds; foreach (var r in rs) bb.Encapsulate(r.bounds); inst.transform.position += new Vector3(0f, -bb.min.y, 0f);
+            var sk = new Skeleton { Root = wrap.transform, Hips = hips, Spine = find("Spine"), Neck = find("Neck"), Head = head, Jaw = find("Jaw"), ShoulderL = find("ShoulderL"), ShoulderR = find("ShoulderR"),
+                ElbowL = find("ElbowL"), ElbowR = find("ElbowR"), HipL = find("HipL"), HipR = find("HipR"), KneeL = find("KneeL"), KneeR = find("KneeR"), Tail = find("Tail"), HipHeight = hipHeight };
+            foreach (string side in new[] { "L", "R" }) for (int i = 0; i < 4; i++) { var a = find("Finger" + side + i + "A"); var b2 = find("Finger" + side + i + "B"); if (a != null) { sk.FingersA.Add(a); sk.FingersB.Add(b2); } }
+            var built = new Built { Root = wrap, Sk = sk, FaceQuad = face };
+            built.Anim = wrap.AddComponent<RigAnimator>(); built.Anim.Sk = sk;
+            Skins.Animatronic(wrap, rim);
+            foreach (var r in wrap.GetComponentsInChildren<Renderer>(true))
+                foreach (var m in r.sharedMaterials) if (m != null && m.name.Contains("Eye") && !m.name.Contains("EyeW")) { built.EyeMat = m; built.Eyes = new[] { r }; }
+            if (built.EyeMat != null)
+            {
+                var el = new GameObject("EyeLight"); el.transform.SetParent(head, false); el.transform.localPosition = Vector3.zero;
+                built.EyeLight = el.AddComponent<Light>(); built.EyeLight.type = LightType.Point; built.EyeLight.color = new Color(1f, 0.55f, 0.1f); built.EyeLight.range = 4f; built.EyeLight.intensity = 0.9f;
+            }
+            return built;
+        }
+
         static Built Humanoid(string name, Spec s, Transform parent, Material body, Material accent)
         {
             var b = new Built(); var sk = new Skeleton { HipHeight = s.Hip };
@@ -106,6 +145,7 @@ namespace Fnaz.Game
         // --- Zayed the Camel ----------------------------------------------------------------------
         public static Built Camel(Transform parent)
         {
+            var model = Model("Camel", 0.95f, parent, new Color(0.9f, 0.7f, 0.45f)); if (model != null) { model.Anim.MaxHeadYaw = 80; return model; }
             var body = Mats.Lit(new Color(0.78f, 0.6f, 0.36f), 0.15f); var acc = Mats.Lit(new Color(0.45f, 0.32f, 0.18f), 0.1f);
             var b = Humanoid("Zayed", new Spec { Hip = 0.95f, Torso = 0.85f, Neck = 0.5f, Upper = 0.5f, Lower = 0.5f, Thick = 0.5f, ArmUpper = 0.42f, ArmLower = 0.42f, Body = Color.white, Accent = Color.white }, parent, body, acc);
             Prim.Sphere("Hump", b.Sk.Spine, new Vector3(0, 0.75f, -0.28f), new Vector3(0.45f, 0.5f, 0.45f), body);
@@ -121,6 +161,7 @@ namespace Fnaz.Game
         // --- Bubbles the Cat ----------------------------------------------------------------------
         public static Built Cat(Transform parent)
         {
+            var model = Model("Cat", 0.78f, parent, new Color(1f, 0.65f, 0.8f)); if (model != null) return model;
             var body = Mats.Lit(new Color(0.95f, 0.6f, 0.78f), 0.2f); var acc = Mats.Lit(new Color(0.98f, 0.93f, 0.95f), 0.2f);
             var b = Humanoid("Bubbles", new Spec { Hip = 0.78f, Torso = 0.7f, Neck = 0.35f, Upper = 0.42f, Lower = 0.4f, Thick = 0.46f, ArmUpper = 0.36f, ArmLower = 0.36f }, parent, body, acc);
             Prim.Sphere("HeadMesh", b.Sk.Head, new Vector3(0, 0.15f, 0), new Vector3(0.5f, 0.42f, 0.44f), body);
@@ -135,6 +176,7 @@ namespace Fnaz.Game
         // --- Taffy the Goat -----------------------------------------------------------------------
         public static Built Goat(Transform parent)
         {
+            var model = Model("Goat", 0.88f, parent, new Color(0.95f, 0.9f, 0.8f)); if (model != null) return model;
             var body = Mats.Lit(new Color(0.92f, 0.88f, 0.78f), 0.1f); var acc = Mats.Lit(new Color(0.35f, 0.27f, 0.2f), 0.1f);
             var b = Humanoid("Taffy", new Spec { Hip = 0.88f, Torso = 0.8f, Neck = 0.4f, Upper = 0.46f, Lower = 0.46f, Thick = 0.52f, ArmUpper = 0.4f, ArmLower = 0.4f }, parent, body, acc);
             Prim.Sphere("HeadMesh", b.Sk.Head, new Vector3(0, 0.16f, 0), new Vector3(0.46f, 0.44f, 0.44f), body);
@@ -148,6 +190,7 @@ namespace Fnaz.Game
         // --- The Falcon (Night 5): tall, spindly, grinning --------------------------------------------
         public static Built Falcon(Transform parent)
         {
+            var model = Model("Falcon", 1.35f, parent, new Color(1f, 0.55f, 0.15f)); if (model != null) { model.Anim.MaxHeadYaw = 100; model.Anim.Spindly = true; return model; }
             var body = Mats.Lit(new Color(0.2f, 0.13f, 0.08f), 0.3f, 0.1f);       // dark brown back feathers
             var cream = Mats.Lit(new Color(0.88f, 0.8f, 0.62f), 0.3f);            // barred cream underside
             var stripe = Mats.Lit(new Color(0.34f, 0.22f, 0.12f), 0.2f);

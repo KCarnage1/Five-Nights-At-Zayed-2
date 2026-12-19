@@ -134,3 +134,14 @@ def face_decal(name, png, loc, width, parent_joint, glow=0.55):
     o.data.materials.append(m)
     for p in o.data.polygons: p.use_smooth = True
     part(o, parent_joint); return o
+
+
+def fur_detail(material_names, strength=0.012, scale=0.045, depth=2):
+    """Adds clumpy relief to the fur/feather meshes (a Displace modifier after the subdivision), baked in when exporting."""
+    tex = bpy.data.textures.new("furNoise", 'CLOUDS'); tex.noise_scale = scale; tex.noise_depth = depth
+    n = 0
+    for o in bpy.data.objects:
+        if o.type != 'MESH' or "Face" in o.name or not o.data.materials: continue
+        if o.data.materials[0] is None or o.data.materials[0].name not in material_names: continue
+        md = o.modifiers.new("fur", 'DISPLACE'); md.texture = tex; md.strength = strength; md.mid_level = 0.5; md.direction = 'NORMAL'; n += 1
+    return n

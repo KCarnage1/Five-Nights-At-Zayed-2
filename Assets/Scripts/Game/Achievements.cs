@@ -125,11 +125,11 @@ namespace Fnaz.Game
         void Styles()
         {
             if (nameSt != null) return;
-            titan = Resources.Load<Font>("Fonts/TitanOne");
-            nameSt = new GUIStyle(GUI.skin.label) { fontSize = 36, font = titan, alignment = TextAnchor.UpperLeft };
-            descSt = new GUIStyle(GUI.skin.label) { fontSize = 21, wordWrap = true, alignment = TextAnchor.UpperLeft };
-            kickSt = new GUIStyle(GUI.skin.label) { fontSize = 16, font = titan, alignment = TextAnchor.UpperLeft };
-            cardName = new GUIStyle(nameSt) { fontSize = 28 }; cardDesc = new GUIStyle(descSt) { fontSize = 19 };
+            Hud.LoadFonts(); titan = Hud.Display;
+            nameSt = new GUIStyle(GUI.skin.label) { fontSize = 44, font = titan, alignment = TextAnchor.UpperLeft };
+            descSt = new GUIStyle(GUI.skin.label) { font = Hud.Body, fontSize = 19, wordWrap = true, alignment = TextAnchor.UpperLeft };
+            kickSt = new GUIStyle(GUI.skin.label) { fontSize = 20, font = titan, alignment = TextAnchor.UpperLeft };
+            cardName = new GUIStyle(nameSt) { fontSize = 34 }; cardDesc = new GUIStyle(descSt) { fontSize = 17 };
         }
 
         public void Tick(float dt)

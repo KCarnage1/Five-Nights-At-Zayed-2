@@ -8,6 +8,12 @@ namespace Fnaz.Game
     {
         public const float H = 1080f;
         Texture2D white, vignette, grain; readonly Texture2D[] grains = new Texture2D[4];
+        public static Font Display, Serif, Body;          // Bebas Neue (headings, menu), Cinzel Bold (subtitle), Inter (everything else)
+        public static void LoadFonts()
+        {
+            if (Display != null) return;
+            Display = Resources.Load<Font>("Fonts/BebasNeue"); Serif = Resources.Load<Font>("Fonts/Cinzel-Bold"); Body = Resources.Load<Font>("Fonts/Inter-SemiBold");
+        }
         GUIStyle big, mid, small, center, btn, title;
         public float Scale = 1f;
         public float Fade, Flash, Static, Dread;   // screen effects 0..1
@@ -19,6 +25,7 @@ namespace Fnaz.Game
 
         public Hud()
         {
+            LoadFonts();
             white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply();
             vignette = MakeVignette(128);
             for (int i = 0; i < grains.Length; i++) grains[i] = MakeGrain(96, 31 + i);
@@ -45,12 +52,12 @@ namespace Fnaz.Game
         void Styles()
         {
             if (big != null) return;
-            big = new GUIStyle(GUI.skin.label) { fontSize = 92, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, normal = { textColor = Color.white } };
+            big = new GUIStyle(GUI.skin.label) { font = Display, fontSize = 104, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, normal = { textColor = Color.white } };
             title = new GUIStyle(big) { fontSize = 64 };
-            mid = new GUIStyle(GUI.skin.label) { fontSize = 34, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
-            small = new GUIStyle(GUI.skin.label) { fontSize = 24, normal = { textColor = Color.white } };
+            mid = new GUIStyle(GUI.skin.label) { font = Display, fontSize = 40, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
+            small = new GUIStyle(GUI.skin.label) { font = Body, fontSize = 23, normal = { textColor = Color.white } };
             center = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter };
-            btn = new GUIStyle(GUI.skin.button) { fontSize = 34 };
+            btn = new GUIStyle(GUI.skin.button) { font = Display, fontSize = 38 };
         }
 
         public void Begin()
@@ -141,25 +148,24 @@ namespace Fnaz.Game
             Label(top, new Rect(0, H / 2f - 120, w, 140), big, new Color(1, 1, 1, alpha)); if (!string.IsNullOrEmpty(bottom)) Label(bottom, new Rect(0, H / 2f + 40, w, 60), mid, new Color(0.8f, 0.8f, 0.8f, alpha));
         }
 
-        // ---- title screen: same look as Five Nights at Zayed's 1 (Titan One, stacked white wordmark, >> cursor, blue CRT tint) ----
+        // ---- title screen: stacked wordmark in Bebas Neue, Cinzel subtitle, a quiet two-column menu, blue CRT grade ----
         public float MenuT;                       // seconds since the menu opened (drives the slide-in)
-        Texture2D shade, lineTex; GUIStyle menuBtn, tag; Font titan;
+        Texture2D shade, lineTex; GUIStyle menuBtn, tag;
 
         void MenuStyles()
         {
             if (menuBtn != null) return;
-            titan = Resources.Load<Font>("Fonts/TitanOne");           // falls back to the default font if missing
             shade = new Texture2D(64, 1, TextureFormat.RGBA32, false); shade.wrapMode = TextureWrapMode.Clamp;
             for (int x = 0; x < 64; x++) shade.SetPixel(x, 0, new Color(0.008f, 0.016f, 0.04f, Mathf.SmoothStep(0.95f, 0f, x / 63f)));
             shade.Apply();
             lineTex = new Texture2D(1, 5, TextureFormat.RGBA32, false); lineTex.wrapMode = TextureWrapMode.Repeat; lineTex.filterMode = FilterMode.Point;
-            for (int y = 0; y < 5; y++) lineTex.SetPixel(0, y, y < 2 ? new Color(0, 0, 0, 0.38f) : new Color(0, 0, 0, 0f));
+            for (int y = 0; y < 5; y++) lineTex.SetPixel(0, y, y < 2 ? new Color(0, 0, 0, 0.30f) : new Color(0, 0, 0, 0f));
             lineTex.Apply();
             var clear = new Texture2D(1, 1); clear.SetPixel(0, 0, new Color(0, 0, 0, 0)); clear.Apply();
-            menuBtn = new GUIStyle(GUI.skin.button) { fontSize = 38, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(56, 10, 0, 0), font = titan };
+            menuBtn = new GUIStyle(GUI.skin.button) { fontSize = 44, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(44, 10, 0, 0), font = Display };
             menuBtn.normal.background = clear; menuBtn.hover.background = clear; menuBtn.active.background = clear; menuBtn.focused.background = clear;
-            menuBtn.normal.textColor = new Color(0.91f, 0.93f, 0.96f); menuBtn.hover.textColor = Color.white; menuBtn.active.textColor = new Color(0.75f, 0.8f, 1f);
-            tag = new GUIStyle(GUI.skin.label) { fontSize = 24, font = titan, normal = { textColor = new Color(0.48f, 0.53f, 0.65f) } };
+            menuBtn.normal.textColor = new Color(0.78f, 0.81f, 0.88f); menuBtn.hover.textColor = Color.white; menuBtn.active.textColor = new Color(0.75f, 0.8f, 1f);
+            tag = new GUIStyle(GUI.skin.label) { fontSize = 20, font = Body, normal = { textColor = new Color(0.48f, 0.53f, 0.65f) } };
         }
 
         bool MenuButton(string label, float x, float y, float delay)
@@ -167,43 +173,39 @@ namespace Fnaz.Game
             float k = Ease.OutCubic((MenuT - delay) / 0.45f); var r = new Rect(x - (1f - k) * 120f, y, 400, 58);
             var o = GUI.color; GUI.color = new Color(1, 1, 1, k);
             bool hot = r.Contains(Event.current.mousePosition);
-            if (hot) { var st = new GUIStyle(menuBtn) { fontSize = 34, padding = new RectOffset(0, 0, 0, 0) }; GUI.Label(new Rect(r.x + 8, r.y, 60, 58), ">>", st); }
+            if (hot) { Rect(new Rect(r.x + 6, r.y + 12, 4, 34), new Color(0.95f, 0.18f, 0.22f, 0.95f)); Rect(new Rect(r.x + 6, r.y + 55, 250, 1), new Color(1f, 1f, 1f, 0.18f)); }
             bool clicked = GUI.Button(r, label, menuBtn); GUI.color = o; return clicked && k > 0.9f;
         }
 
         public void Menu(System.Action<string> onPick, bool canContinue, int continueNight, bool customUnlocked)
         {
             MenuStyles(); float w = W, t = Time.unscaledTime; MenuT += Time.unscaledDeltaTime;
-            // blue CRT tint over the 3D diner, dark panel for the text, scanlines and a heavy vignette like FNAZ 1
-            Rect(new Rect(0, 0, w, H), new Color(0.11f, 0.23f, 0.59f, 0.28f));
+            Rect(new Rect(0, 0, w, H), new Color(0.11f, 0.23f, 0.59f, 0.22f));
             GUI.DrawTexture(new Rect(0, 0, w * 0.55f, H), shade, ScaleMode.StretchToFill);
-
-            // stacked white wordmark, glowing blue, with an occasional flicker
-            float flick = Mathf.PerlinNoise(t * 2.2f, 7f) > 0.9f ? 0.55f : 1f;
-            var l1 = new GUIStyle(big) { fontSize = 112, alignment = TextAnchor.UpperLeft, font = titan }; var l2 = new GUIStyle(l1) { fontSize = 58 }; var l3 = new GUIStyle(l1) { fontSize = 132 };
-            Wordmark("Five Nights", 150, 90, l1, flick); Wordmark("at", 156, 214, l2, flick); Wordmark("Zayed's", 150, 262, l3, flick);
-            var rev = new GUIStyle(l2) { fontSize = 50 };
-            Label("SHABUBU'S REVENGE", new Rect(159, 459, 1100, 70), rev, new Color(0.23f, 0f, 0.03f));
-            Label("SHABUBU'S REVENGE", new Rect(156, 456, 1100, 70), rev, new Color(1f, 0.16f, 0.24f, 0.82f + 0.18f * Mathf.Sin(t * 2.4f)));
-
-            float x1 = 150f, x2 = 540f, y = 580f, d = 0.4f; int n = 0;
+            float flick = Mathf.PerlinNoise(t * 2.2f, 7f) > 0.93f ? 0.7f : 1f;
+            var l1 = new GUIStyle(big) { fontSize = 120, alignment = TextAnchor.UpperLeft, font = Display }; var l2 = new GUIStyle(l1) { fontSize = 54 }; var l3 = new GUIStyle(l1) { fontSize = 188 };
+            Wordmark("FIVE NIGHTS", 148, 78, l1, flick); Wordmark("AT", 152, 188, l2, flick); Wordmark("ZAYED'S", 146, 226, l3, flick);
+            var rev = new GUIStyle(big) { font = Serif, fontSize = 40, alignment = TextAnchor.UpperLeft };
+            Rect(new Rect(152, 430, 140f * Ease.OutCubic(MenuT / 1.2f), 3), new Color(0.9f, 0.14f, 0.2f, 0.95f));
+            Label("SHABUBU'S REVENGE", new Rect(153, 447, 1100, 60), rev, new Color(0.2f, 0f, 0.03f));
+            Label("SHABUBU'S REVENGE", new Rect(151, 445, 1100, 60), rev, new Color(0.92f, 0.16f, 0.22f, 0.9f + 0.1f * Mathf.Sin(t * 2.4f)));
+            float x1 = 150f, x2 = 540f, y = 575f, d = 0.4f; int n = 0;
             string[] ids = { canContinue ? "continue" : null, customUnlocked ? "custom" : null, "new", "achievements", "controls", "quit" };
-            string[] lbl = { "Continue (Night " + continueNight + ")", "Custom night", "New game", "Achievements", "Controls", "Quit" };
+            string[] lbl = { "CONTINUE  -  NIGHT " + continueNight, "CUSTOM NIGHT", "NEW GAME", "ACHIEVEMENTS", "CONTROLS", "QUIT" };
             for (int i = 0; i < ids.Length; i++)
             {
                 if (ids[i] == null) continue;
-                float x = n % 2 == 0 ? x1 : x2; float yy = y + (n / 2) * 58f;
+                float x = n % 2 == 0 ? x1 : x2; float yy = y + (n / 2) * 66f;
                 if (MenuButton(lbl[i], x, yy, d + n * 0.045f)) onPick(ids[i]); n++;
             }
-            Label("prototype build", new Rect(w - 360, H - 62, 330, 30), new GUIStyle(tag) { alignment = TextAnchor.MiddleRight }, new Color(0.48f, 0.53f, 0.65f));
-            // scanlines last so they sit over everything
+            Label("PROTOTYPE BUILD", new Rect(w - 360, H - 62, 330, 30), new GUIStyle(tag) { alignment = TextAnchor.MiddleRight }, new Color(0.48f, 0.53f, 0.65f));
             GUI.DrawTextureWithTexCoords(new Rect(0, 0, w, H), lineTex, new Rect(0, 0, 1, H / 5f));
         }
 
         void Wordmark(string text, float x, float y, GUIStyle st, float a)
         {
-            for (int i = 0; i < 6; i++) { float ang = i * Mathf.PI / 3f; Label(text, new Rect(x + Mathf.Cos(ang) * 4f, y + Mathf.Sin(ang) * 4f, 1400, 200), st, new Color(0.67f, 0.75f, 1f, 0.07f * a)); }
-            Label(text, new Rect(x + 3, y + 3, 1400, 200), st, Color.black); Label(text, new Rect(x, y, 1400, 200), st, new Color(1, 1, 1, a));
+            for (int i = 0; i < 6; i++) { float ang = i * Mathf.PI / 3f; Label(text, new Rect(x + Mathf.Cos(ang) * 5f, y + Mathf.Sin(ang) * 5f, 1400, 240), st, new Color(0.67f, 0.75f, 1f, 0.06f * a)); }
+            Label(text, new Rect(x + 3, y + 3, 1400, 240), st, new Color(0, 0, 0, 0.9f)); Label(text, new Rect(x, y, 1400, 240), st, new Color(0.96f, 0.97f, 1f, a));
         }
 
         public void Controls(System.Action back)
