@@ -113,6 +113,8 @@ namespace Fnaz.Game
         // character frame (Sk.Root, which has Unity axes: +Y up, +Z forward). A pose rotation D, written in character axes, is then applied as
         // rest * B^-1 * D * B, which equals plain localRotation = D for the primitive characters (B = identity).
         void Register(Transform t) { if (t == null || rest.ContainsKey(t)) return; rest[t] = t.localRotation; basis[t] = Quaternion.Inverse(Sk.Root.rotation) * t.rotation; }
+        float wPerform, wPound, wReach, wStagger;
+        void SetRotW(Transform t, Quaternion d, float w) { if (t == null) return; Quaternion b = basis[t]; t.localRotation = Quaternion.Slerp(t.localRotation, rest[t] * Quaternion.Inverse(b) * d * b, w); }
         void SetRot(Transform t, Quaternion d) { if (t == null) return; Quaternion b = basis[t]; t.localRotation = rest[t] * Quaternion.Inverse(b) * d * b; }
 
         void Init()
@@ -173,29 +175,32 @@ namespace Fnaz.Game
             SetRot(Sk.ElbowL, Quaternion.Euler(-(cur.Elbow + Mathf.Max(0f, s) * cur.Elbow * 0.5f) + twL * tw * 0.7f, 0f, 0f));
             SetRot(Sk.ElbowR, Quaternion.Euler(-(cur.Elbow + Mathf.Max(0f, -s) * cur.Elbow * 0.5f) + twR * tw * 0.7f, 0f, 0f));
 
-            // mood layers on top of the base pose
+            // mood layers on top of the base pose. Each layer has a weight that eases in and out, so changing mood never pops.
+            float kk = 1f - Mathf.Exp(-6f * dt);
+            wPerform = Lp(wPerform, Current == Mood.Perform ? 1f : 0f, kk); wPound = Lp(wPound, Current == Mood.Pound ? 1f : 0f, kk);
+            wReach = Lp(wReach, Current == Mood.Reach ? 1f : 0f, kk); wStagger = Lp(wStagger, Current == Mood.Stagger ? 1f : 0f, kk);
             float beat = Mathf.Sin(t * 5.2f + Seed);
-            if (Current == Mood.Perform)
+            if (wPerform > 0.01f)
             {
-                SetRot(Sk.ShoulderL, Quaternion.Euler(-35f + beat * 38f, 0f, 24f)); SetRot(Sk.ShoulderR, Quaternion.Euler(-35f - beat * 38f, 0f, -24f));
-                SetRot(Sk.ElbowL, Quaternion.Euler(-70f + beat * 20f, 0f, 0f)); SetRot(Sk.ElbowR, Quaternion.Euler(-70f - beat * 20f, 0f, 0f));
+                SetRotW(Sk.ShoulderL, Quaternion.Euler(-35f + beat * 38f, 0f, 24f), wPerform); SetRotW(Sk.ShoulderR, Quaternion.Euler(-35f - beat * 38f, 0f, -24f), wPerform);
+                SetRotW(Sk.ElbowL, Quaternion.Euler(-70f + beat * 20f, 0f, 0f), wPerform); SetRotW(Sk.ElbowR, Quaternion.Euler(-70f - beat * 20f, 0f, 0f), wPerform);
             }
-            else if (Current == Mood.Pound)
+            if (wPound > 0.01f)
             {
-                float hit = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(t * 7f + Seed)), 3f);                      // quick slam, slow wind-up
-                SetRot(Sk.ShoulderL, Quaternion.Euler(-120f + hit * 75f, 0f, 8f)); SetRot(Sk.ShoulderR, Quaternion.Euler(-120f + (1f - hit) * 40f, 0f, -8f));
-                SetRot(Sk.ElbowL, Quaternion.Euler(-20f - (1f - hit) * 60f, 0f, 0f)); SetRot(Sk.ElbowR, Quaternion.Euler(-30f, 0f, 0f));
+                float ph = Mathf.Repeat(t * 1.15f + Seed, 1f);                                         // one blow per beat: slow wind-up, fast strike, settle
+                float swing = ph < 0.6f ? -Ease.InOutSine(ph / 0.6f) : Mathf.Lerp(-1f, 1f, Ease.InQuad((ph - 0.6f) / 0.4f));   // -1 wound back, +1 struck
+                SetRotW(Sk.ShoulderL, Quaternion.Euler(-120f + (swing + 1f) * 0.5f * 80f, 0f, 8f), wPound); SetRotW(Sk.ShoulderR, Quaternion.Euler(-120f + (-swing + 1f) * 0.5f * 60f, 0f, -8f), wPound);
+                SetRotW(Sk.ElbowL, Quaternion.Euler(-20f - (1f - (swing + 1f) * 0.5f) * 60f, 0f, 0f), wPound); SetRotW(Sk.ElbowR, Quaternion.Euler(-30f, 0f, 0f), wPound);
             }
-            else if (Current == Mood.Reach)
+            if (wReach > 0.01f)
             {
                 float ext = 0.5f + 0.5f * Mathf.Sin(t * 1.3f + Seed);
-                SetRot(Sk.ShoulderR, Quaternion.Euler(-95f - ext * 15f, 0f, -6f)); SetRot(Sk.ElbowR, Quaternion.Euler(-8f - (1f - ext) * 25f, 0f, 0f));
-                if (Sk.FingersA.Count > 0) for (int i = 0; i < Sk.FingersA.Count; i++) SetRot(Sk.FingersA[i], Quaternion.Euler(8f + Mathf.PerlinNoise(t * 5f + i, Seed) * 30f, 0f, 0f));
+                SetRotW(Sk.ShoulderR, Quaternion.Euler(-95f - ext * 15f, 0f, -6f), wReach); SetRotW(Sk.ElbowR, Quaternion.Euler(-8f - (1f - ext) * 25f, 0f, 0f), wReach);
             }
-            else if (Current == Mood.Stagger)
+            if (wStagger > 0.01f)
             {
                 float lurch = Mathf.Sin(t * 1.9f + Seed) + 0.5f * Mathf.Sin(t * 3.7f + Seed * 2f);
-                SetRot(Sk.Spine, Quaternion.Euler(lean.Value + lurch * 8f, 0f, lurch * 10f));
+                SetRotW(Sk.Spine, Quaternion.Euler(lean.Value + lurch * 8f, 0f, lurch * 10f), wStagger);
             }
 
             // head: look at target (clamped) + jitter, counter-rotating the spine lean

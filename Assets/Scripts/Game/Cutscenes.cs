@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using V3 = UnityEngine.Vector3;
 
 namespace Fnaz.Game
 {
@@ -21,8 +22,12 @@ namespace Fnaz.Game
     /// <summary>The story told before each night (FNAZ 1 lore: Rashid, the lost order, Qerh Cooperations, the Zayeds as one soul in four bodies).</summary>
     public static class Cutscenes
     {
-        static readonly Vector3 Desk = new Vector3(0, 1.6f, -1.5f), Stage = new Vector3(0, 2.2f, 14.5f), Door = new Vector3(0, 1.4f, -9f);
+        // Real map positions (DinerMap / Diner.cs): office desk z=-7.5 (player starts at z=-6.2), entry (0,1.5), dining rooms z=7,
+        // stage z=14 with Zayed at x=-9, Bubbles at x=0, Taffy at x=9, generator room (19,-6), exit door (-9,-1.4).
+        static V3 P(float x, float y, float z) { return new V3(x, y, z); }
         public static float Total(List<Shot> s) { float t = 0; foreach (var x in s) t += x.Dur; return t; }
+        /// <summary>A caption needs time to be read: about 16 characters a second plus a beat before and after.</summary>
+        static Shot Timed(Shot s) { if (s.Caption != null) s.Dur = Mathf.Max(s.Dur, s.CapAt + s.Caption.Length / 16f + 0.7f); return s; }
 
         public static List<Shot> ForNight(int night)
         {
@@ -30,36 +35,36 @@ namespace Fnaz.Game
             switch (Mathf.Clamp(night, 1, 5))
             {
                 case 1: // the order nobody delivered
-                    L.Add(new Shot(3.2f, new Vector3(0, 1.8f, -9.5f), new Vector3(0, 1.75f, -7.5f), new Vector3(0, 1.3f, -6f), new Vector3(0, 1.4f, 0)).Lens(58, 64).Snd("chime").Say("Abdulla's Cafeteria closed years ago. The phone line moved to Salem's Candy."));
-                    L.Add(new Shot(3.4f, new Vector3(3.5f, 1.2f, 3f), new Vector3(1.4f, 1.3f, 5.5f), new Vector3(0, 1.5f, 13f), new Vector3(0, 2.2f, 14.5f)).Lens(54, 46).Say("One order was written down that week. Nobody carried it to the kitchen.", 0.2f));
-                    L.Add(new Shot(3.0f, Desk + new Vector3(0, .1f, -1.5f), Desk + new Vector3(0, 0, -0.2f), new Vector3(0, 1.0f, 0), new Vector3(0, 1.3f, 8f)).Lens(70, 62).Say("You are Rashid. Six hours until the police arrive. Keep the curtains closed.", 0.2f));
+                    L.Add(Timed(new Shot(3.0f, P(0, 2.7f, -3.0f), P(0, 2.3f, 2.5f), P(0, 2.4f, 14), P(0, 2.5f, 14)).Lens(58, 50).Snd("chime").Say("Abdulla's Cafeteria closed years ago. Its phone line moved to Salem's Candy.")));
+                    L.Add(Timed(new Shot(3.0f, P(-4.5f, 1.5f, 7.5f), P(-6.2f, 1.7f, 10.5f), P(-9, 2.6f, 14), P(-9, 2.7f, 14)).Lens(54, 44).Say("One order was written down that week. Nobody carried it to the kitchen.", 0.2f)));
+                    L.Add(Timed(new Shot(2.8f, P(0.6f, 1.85f, -3.6f), P(0, 1.62f, -6.0f), P(0, 1.2f, -7.5f), P(0, 1.55f, 8f)).Lens(66, 72).Say("You are Rashid. Six hours until the police arrive.", 0.2f)));
                     break;
                 case 2: // Qerh and the file
-                    L.Add(new Shot(3.2f, new Vector3(-4.2f, 1.1f, -3f), new Vector3(-3.4f, 1.15f, -1.2f), new Vector3(-3f, 1.2f, 0f), new Vector3(0, 1.4f, 6f)).Lens(60, 52).Snd("static", 0.1f).Say("Qerh Cooperations handled the cafeteria's file. They read your report. They reopened it."));
-                    L.Add(new Shot(3.2f, new Vector3(2.6f, 3.2f, 6f), new Vector3(-2.6f, 3.0f, 6f), new Vector3(0, 2.0f, 14.5f), new Vector3(0, 2.2f, 14.5f)).Lens(50, 50).Say("The Zayeds only wait where there is someone to wait for.", 0.3f));
-                    L.Add(new Shot(2.6f, Desk + new Vector3(0, .05f, -1.2f), Desk, new Vector3(0, 1.4f, 7f), new Vector3(0, 1.2f, 3f)).Say("Find the generator first. Nothing moves until the power is on.", 0.2f));
+                    L.Add(Timed(new Shot(3.0f, P(0.2f, 1.35f, -5.8f), P(0.8f, 1.05f, -6.7f), P(1.3f, 0.75f, -7.5f), P(1.3f, 0.7f, -7.5f)).Lens(52, 40).Snd("static", 0.1f).Say("Qerh Cooperations handled the cafeteria's file. They read your report, and reopened it.")));
+                    L.Add(Timed(new Shot(3.0f, P(13.5f, 2.0f, -3.5f), P(16.0f, 1.8f, -4.8f), P(19, 1.3f, -6), P(19, 1.4f, -6)).Lens(56, 46).Say("Nothing moves in this building until someone boots the generator.", 0.2f)));
+                    L.Add(Timed(new Shot(2.8f, P(0, 1.7f, -4.4f), P(0, 1.62f, -6.0f), P(0, 1.5f, 6f), P(0, 1.5f, 9f)).Say("The Zayeds only wait where there is someone to wait for.", 0.2f)));
                     break;
                 case 3: // four friends, one party
-                    L.Add(new Shot(3.4f, new Vector3(-2.2f, 1.0f, 8.0f), new Vector3(2.2f, 1.05f, 8.0f), new Vector3(0, 1.3f, 14f), new Vector3(0, 1.4f, 14f)).Lens(52, 52).Say("It was a costume party. A camel, a cat, a goat and a falcon.", 0.2f));
-                    L.Add(new Shot(3.2f, new Vector3(0.5f, 1.4f, 11f), new Vector3(0.2f, 1.5f, 8.5f), new Vector3(0, 2.0f, 14.5f), new Vector3(0, 2.1f, 14.5f)).Lens(48, 40).Say("They waited by the window until the lights went out. Then they went home.", 0.2f));
-                    L.Add(new Shot(2.8f, Desk + new Vector3(0, .1f, -1.2f), Desk, new Vector3(1.5f, 1.4f, 5f), new Vector3(-1.5f, 1.4f, 5f)).Say("A promise that nobody is left to keep does not end.", 0.2f));
+                    L.Add(Timed(new Shot(3.2f, P(-3.0f, 1.3f, 3.2f), P(3.0f, 1.35f, 3.4f), P(0, 1.1f, 7), P(0, 1.1f, 7)).Lens(52, 52).Say("It was a costume party. A camel, a cat, a goat and a falcon.", 0.2f)));
+                    L.Add(Timed(new Shot(3.2f, P(0.3f, 2.2f, 8.6f), P(0.1f, 2.45f, 10.6f), P(0, 2.7f, 14), P(0, 2.8f, 14)).Lens(48, 38).Say("They waited by the window until the lights went out. Then they went home.", 0.2f)));
+                    L.Add(Timed(new Shot(2.8f, P(0, 1.75f, -4.6f), P(0, 1.62f, -6.0f), P(2.5f, 1.4f, 4f), P(-2.5f, 1.4f, 4f)).Say("A promise nobody is left to keep does not end.", 0.2f)));
                     break;
                 case 4: // the soul split
-                    L.Add(new Shot(3.2f, new Vector3(0, 0.4f, 5f), new Vector3(0, 0.7f, 8f), new Vector3(0, 2.5f, 14.5f), new Vector3(0, 2.6f, 14.5f)).Lens(70, 58).Rattle(0.01f).Say("It did not fit in one body, so it split into four."));
-                    L.Add(new Shot(3.0f, new Vector3(-3f, 1.6f, 9f), new Vector3(-1.5f, 1.65f, 10f), new Vector3(-0.8f, 2.2f, 14.5f), new Vector3(0.8f, 2.2f, 14.5f)).Lens(50, 44).Say("Patience. Nerve. Memory. Hunger.", 0.2f));
-                    L.Add(new Shot(2.6f, Desk + new Vector3(0, .1f, -1.2f), Desk, new Vector3(0, 1.2f, 6f), new Vector3(0, 1.3f, 9f)).Say("Tonight, one of them is already inside the hall.", 0.2f));
+                    L.Add(Timed(new Shot(3.2f, P(7.0f, 0.5f, 8.5f), P(7.8f, 0.9f, 10.8f), P(9, 2.8f, 14), P(9, 2.9f, 14)).Lens(68, 56).Rattle(0.008f).Say("It did not fit in one body, so it split into four.")));
+                    L.Add(Timed(new Shot(3.4f, P(-3.5f, 1.8f, 9.5f), P(3.5f, 1.8f, 10.0f), P(-6, 2.7f, 14), P(6, 2.7f, 14)).Lens(50, 44).Say("Patience. Nerve. Memory. Hunger.", 0.2f)));
+                    L.Add(Timed(new Shot(2.8f, P(0, 1.75f, -4.6f), P(0, 1.62f, -6.0f), P(0, 1.3f, 5f), P(0, 1.3f, 9f)).Say("Tonight, one of them is already in the hall.", 0.2f)));
                     break;
                 default: // the delivery
-                    L.Add(new Shot(3.4f, Door, Door + new Vector3(0, 0.05f, 3.5f), new Vector3(0, 1.4f, 0), new Vector3(0, 1.4f, 8f)).Lens(60, 54).Snd("static", 0.1f).Say("The line is open one last time. Twelve cupcakes. Four candles each. By six."));
-                    L.Add(new Shot(3.2f, new Vector3(1.2f, 1.7f, 0f), new Vector3(0.4f, 1.62f, -0.4f), new Vector3(0, 2.2f, 14.5f), new Vector3(0, 1.0f, 0)).Lens(56, 66).Rattle(0.006f).Say("You wrote the order down, Rashid. Now it comes to be delivered.", 0.2f));
-                    L.Add(new Shot(2.4f, Desk + new Vector3(0, .1f, -1.0f), Desk, new Vector3(0, 1.3f, 5f), new Vector3(0, 1.3f, 5f)).Say("Boot the power. Then run. Do not look into his eyes.", 0.2f));
+                    L.Add(Timed(new Shot(3.2f, P(-5.8f, 1.7f, -4.8f), P(-7.0f, 1.6f, -2.8f), P(-9, 1.4f, -1.4f), P(-9, 1.4f, -1.4f)).Lens(60, 50).Snd("static", 0.1f).Say("The line opens one last time. Twelve cupcakes, four candles each, by six.")));
+                    L.Add(Timed(new Shot(3.2f, P(0.8f, 1.7f, -5.2f), P(0.2f, 1.6f, -6.0f), P(0, 2.4f, 14), P(0, 1.2f, -7.5f)).Lens(56, 66).Rattle(0.006f).Say("You wrote the order down, Rashid. Now it comes to be delivered.", 0.2f)));
+                    L.Add(Timed(new Shot(2.6f, P(0, 1.7f, -4.8f), P(0, 1.62f, -6.0f), P(0, 1.3f, 5f), P(0, 1.3f, 5f)).Say("Boot the power. Then run. Do not look into his eyes.", 0.2f)));
                     break;
             }
             return L;
         }
 
         /// <summary>Evaluates the shot list at time t: sets the camera and fires captions/sounds once. Returns the eased camera state.</summary>
-        public static void Evaluate(List<Shot> shots, float t, Camera cam, HashSet<int> fired, System.Action<string, float> caption, System.Action<string> sfx, System.Action<string> voice)
+        public static float Evaluate(List<Shot> shots, float t, Camera cam, HashSet<int> fired, System.Action<string, float> caption, System.Action<string> sfx, System.Action<string> voice)
         {
             float start = 0f;
             for (int i = 0; i < shots.Count; i++)
@@ -73,8 +78,10 @@ namespace Fnaz.Game
                 if (s.Caption != null && lt >= s.CapAt && fired.Add(i * 3)) caption(s.Caption, Mathf.Max(1.8f, s.Dur - s.CapAt));
                 if (s.Sfx != null && lt >= s.SfxAt && fired.Add(i * 3 + 1)) sfx(s.Sfx);
                 if (s.Voice != null && fired.Add(i * 3 + 2)) voice(s.Voice);
-                return;
+                float edge = Mathf.Min(lt, s.Dur - lt), dip = (i > 0 && lt < 0.18f ? 1f - lt / 0.18f : 0f) + (i < shots.Count - 1 && s.Dur - lt < 0.18f ? 1f - (s.Dur - lt) / 0.18f : 0f);
+                return Mathf.Clamp01(dip) * 0.85f;
             }
+            return 0f;
         }
     }
 }

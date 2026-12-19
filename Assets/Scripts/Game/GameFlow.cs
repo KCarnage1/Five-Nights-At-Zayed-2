@@ -178,9 +178,9 @@ namespace Fnaz.Game
         void StartNightIntro()
         {
             var shots = Cutscenes.ForNight(customNight ? 1 : night); var fired = new System.Collections.Generic.HashSet<int>();
-            hud.Subtitle((customNight ? "Custom Night" : Content.NightTitles[Mathf.Clamp(night - 1, 0, 4)]) + "   -   12 AM", 2.6f);
-            StartCutscene("nightIntro", Cutscenes.Total(shots) + 0.4f, t => Cutscenes.Evaluate(shots, Mathf.Min(t, Cutscenes.Total(shots)), player.Cam, fired,
-                (c, d) => hud.Subtitle(c, d), sfx => audio.Play2D(sfx, 0.5f), v => audio.Voice(v, 0.9f)), null);
+            hud.ShowToast((customNight ? "Custom Night" : Content.NightTitles[Mathf.Clamp(night - 1, 0, 4)]) + "   -   12 AM", 2.6f);   // title card, kept off the caption queue so the story captions stay in step with the shots
+            StartCutscene("nightIntro", Cutscenes.Total(shots) + 0.4f, t => hud.Fade = Cutscenes.Evaluate(shots, Mathf.Min(t, Cutscenes.Total(shots)), player.Cam, fired,
+                (c, d) => hud.Subtitle(c, d), sfx => audio.Play2D(sfx, 0.5f), v => audio.Voice(v, 0.9f)), () => hud.Fade = 0f);
         }
 
         /// <summary>
