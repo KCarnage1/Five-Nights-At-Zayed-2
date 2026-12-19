@@ -1,0 +1,53 @@
+PROMPT FOR THE AI BUILDING THE GAME
+(paste this whole file to it, and give it the asset zips)
+
+You are building a first-person horror game called "Five Nights at Zayed's: Shabubu's Revenge". It is an original free-roam diner survival game. You walk around a dark diner at night, close stage curtains, use a flashlight, hide, and survive from 12 AM to 6 AM while animatronics hunt you. The genre mechanics (free roam, curtains, generator, flashlight, hiding) are inspired by that style of game. Do not copy any other game's characters, art, maps, audio or code. Use only the assets I give you and original work.
+
+======================================================
+1. THE TWIST (what makes this game different)
+======================================================
+1. THE NIGHT STARTS DEAD. Every night begins with the power out: red emergency light only, the clock frozen, nothing moves. The player must walk to the generator in the east hall and hold the action key about 3.5 seconds to boot it. Then the lights flicker on and the clock and AI start. The game opens with a mission, not a timer.
+
+2. THE ANIMATRONICS RUN ON MATHS, NOT SCRIPTS.
+   - Zayed the Camel: moves only while you are NOT looking at him. Frozen in your view.
+   - Bubbles the Cat: hears you. Running makes noise and draws her. Standing in one spot for 30 seconds sends her to you.
+   - Taffy the Goat: remembers every locker you hide in. Reusing a locker makes it more likely he searches it. If he saw you go in, he finds you.
+   - Every threat gives a warning (knock, footstep, light flicker, growl) before it can kill.
+   Per-second chance that a roaming monster acts: P = 1 - e^(-lambda*dt), with lambda = base * level/20 * (1 + 0.12*hour).
+
+3. THE FINAL-NIGHT FALCON (Sherbet, Night 5 only). After the generator boots on Night 5 the lights go out and you turn around: he is already behind you. Tall, spindly, a wide smile, angry amber eyes. Eye contact for 0.3 seconds makes him vanish for 3 seconds, then he is behind you again and lunges unless a door or locker blocks him. Every hour the power faults: hold at the monitor 3 s (reset), wait 21 s, then throw the breaker by the stage.
+
+4. THE STORY TWIST. The four Zayeds are one soul in four bodies: patience (Camel), nerve (Cat), memory (Goat), hunger (Falcon). The soul is an unfinished delivery order: twelve cupcakes, four candles each, delivered by six. Rashid (the player) wrote the order down and never passed it on. They are not hunting a stranger; they are delivering what he took.
+
+5. THE REVEAL. The phone guy's calls never came from Qerh Cooperations. At the end he confesses he was the phone guy the whole time. Leaving at 6 AM plays that confession.
+
+Nights: 1 Camel. 2 adds Cat. 3 adds Goat. 4 all three, faster. 5 the Falcon plus the rest. Curtains: each stage animatronic starts behind a curtain; a closed curtain gains pressure (knocks at 0.5 and 0.8, flies open at 1.0); holding E resets it. Power: door +0.30%/s, monitor +0.12%/s, base +0.05%/s; at 0 the door opens and the stage animatronics are released.
+
+======================================================
+2. THE ASSETS (what each one is)
+======================================================
+Use the zips. In short:
+- Animatronic models: Camel.fbx (Zayed), Cat.fbx (Bubbles), Goat.fbx (Taffy), Falcon.fbx (Sherbet). Joint names: Hips, Spine, Neck, Head, ShoulderL/R, ElbowL/R, HipL/R, KneeL/R, Jaw, Tail, FaceAnchor. They face +Z. They have large heads; the face is the cast's photo wrapped on the head.
+- Map and props: diner shell, curtain (pleated velvet slats SlatL#/SlatR#), table, chair, stage, desk, generator, breaker, locker, shelf, arcade, posters, bunting, balloons, plus 56 free Poly Haven props (ph_*).
+- Faces (PNG): zayed, bubbles, taffy, sherbet, golden, scream, bidoof, gelly, ibrahim.
+- Voice lines: 42 mp3 from FNAZ 1 (the phone guy calls phone1-4, phone5a/5b, the secret-night confession phone13 split into phone6_0..16, and short barks zayed1-8, bonnie1-4, foxy1-4, falcon_guard, tap1) and 63 ogg from FNAZ 2 (f2_<character>_<trigger>_<n>, plus call1.ogg). ASSET_CATALOG.md lists every file and what it says.
+- Captions: Captions.txt (clip|text) and CaptionsTimed.txt (clip|start seconds|text). These are the game's official subtitle text. Use them. Do not auto-transcribe.
+- Videos: verity-song-dub.mp4 (secret power-out video), FNAZ_.mp4 (golden-camel video), dr-stone-op.mp4 (opening-style video).
+- Fonts: Bebas Neue (display), Cinzel Bold (accent), Inter (body). Do not use Titan One.
+- Motion capture: BVH clips (CMU, free): 77_29 creeping walk, 77_05 look around with flashlight, 104_41 zombie walk, 17_03 stealthy walk. Use them to make the Falcon and the others move like a real performance.
+- Shaders: post-processing, animatronic surface, velvet curtain, flashlight beam.
+
+Map coordinates, metres, y up: office desk (0, -7.5); player spawn (0, 1.62, -6.2); entry (0, 1.5); dining rooms z = 7 at x = -8, 0, 8; stages z = 14 with Zayed at x = -9, Bubbles x = 0, Taffy x = 9 (curtains at z = 12.1); kitchen (-19, 7); storage (19, 7); generator room (19, -6); exit door (-9, -1.4).
+
+======================================================
+3. HOW TO WORK
+======================================================
+- Make something run first: the title screen, then walking the diner, then the generator, then one monster. Run it before you add more. Do not write large amounts of code you never run.
+- Put the rules in a pure, testable module with unit tests, then build the game around it.
+- Quality bar: it must look and feel like a professional horror game. Real lighting (red emergency -> warm -> blackout), flashlight beam, fog, dust, bloom, film grain, vignette. A loading screen with real progress. A proper title screen (stacked wordmark FIVE NIGHTS / AT / ZAYED'S, "SHABUBU'S REVENGE" beneath, blue CRT tint, scanlines). A pause menu. Furnished rooms, never empty boxes. Wall collision.
+- Animation: block, then spline, then polish. Anticipation before big moves, eased holds, no linear motion, no popping between poses. Use the mocap. Short story cutscene before each night (3 shots, hard cuts with a quick dip to black, captions paced at about 16 characters per second, skippable) and a Falcon entrance: silence, head pulled around, slow push in, head tilt, eyes ignite, arms rise, "It be the night guard!", lunge.
+- Take coordinates from the map list above. Never guess positions.
+- Test by playing: boot the generator, close a curtain, get chased, hide, die, restart, win a night. Send me a video or screenshots of the real game running.
+- Report honestly: say what you ran and what you only wrote.
+
+Rules from me: any commit message is exactly "Update", with no co-author or session lines. Never ask me to paste a token or secret into chat. Never post to Discord until I approve the exact text.
